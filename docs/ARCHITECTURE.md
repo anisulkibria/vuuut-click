@@ -36,3 +36,10 @@ Tinybird starter at commit `46f434feab6c98ab5d14d6da8d237b3a89193d2c` is MIT; ev
 Start with one PostgreSQL and one ClickHouse, bounded API bodies, batches and query limits. Split worker/serve, then partition queues and scale ingestion, then replicate ClickHouse. Keep authoritative membership/control queries in PostgreSQL. No unsupported capacity claims; benchmarks remain a release gate.
 
 The public homepage is Rust-served from `landing.rs` and `dashboard/landing/`. It performs no authentication or database lookup and remains available at `/` for every session state. Its SVG artwork is labeled as a product illustration; private customer analytics are never used in marketing content. Public assets are separate from the dashboard stylesheet additions.
+
+The outer hostname middleware restricts application routes (including assets,
+collection, authentication and fallback responses) to the hostname and port in
+`PUBLIC_URL`. Unknown, missing or conflicting authorities return HTTP 421 before
+application processing; forwarded host headers do not authorize requests.
+GET/HEAD `/healthz`, `/readyz` and authenticated `/internal/metrics` retain internal
+address access for private probes and monitoring. The public proxy blocks those paths.

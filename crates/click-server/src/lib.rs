@@ -9,6 +9,7 @@ pub mod dashboard;
 pub mod demo;
 pub mod explore;
 mod explore_ui;
+mod hostname;
 pub mod insights;
 pub mod integrations;
 pub mod jobs;
@@ -414,6 +415,7 @@ async fn html_errors(req: Request, next: Next) -> Response {
 }
 
 pub fn app(state: AppState) -> Router {
+    let public_host = hostname::PublicHost::new(&state.config.public_url);
     Router::new()
         .merge(native::router())
         .merge(explore::router())
@@ -666,6 +668,10 @@ pub fn app(state: AppState) -> Router {
         .layer(middleware::from_fn_with_state(
             state.clone(),
             security_headers,
+        ))
+        .layer(middleware::from_fn_with_state(
+            public_host,
+            hostname::enforce,
         ))
         .with_state(state)
 }

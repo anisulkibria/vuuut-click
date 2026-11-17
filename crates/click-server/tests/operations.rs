@@ -164,6 +164,7 @@ async fn metrics_are_private_bounded_and_exclude_request_secrets() {
         .oneshot(
             Request::builder()
                 .uri(format!("/{marker}?token=private-query"))
+                .header("Host", h.base.strip_prefix("http://").unwrap())
                 .body(Body::empty())
                 .unwrap(),
         )

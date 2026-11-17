@@ -228,6 +228,7 @@ async fn country_setup_keeps_owner_access_but_blocks_collection_until_ready() {
         .oneshot(
             Request::builder()
                 .uri("/owner/signin")
+                .header("Host", h.base.strip_prefix("http://").unwrap())
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -242,6 +243,7 @@ async fn country_setup_keeps_owner_access_but_blocks_collection_until_ready() {
             site["collection_id"].as_str().unwrap()
         ))
         .header("Origin", &h.base)
+        .header("Host", h.base.strip_prefix("http://").unwrap())
         .header("Content-Type", "application/json")
         .extension(ConnectInfo(
             "127.0.0.1:4000".parse::<std::net::SocketAddr>().unwrap(),

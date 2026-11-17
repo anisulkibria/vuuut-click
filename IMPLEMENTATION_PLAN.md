@@ -2,6 +2,11 @@
 
 Priorities 1–6 are implemented and locally validated. Release packaging and acceptance tooling are complete locally; external production release remains gated as recorded in docs/RELEASE.md.
 
+2026-11-17 follow-up: restrict application routing to the `PUBLIC_URL` hostname
+and port, returning 421 for other hosts. Formatting, Clippy and all 57 workspace
+tests (including real-store tests) passed. Rebuilt/restarted locally; confirmed
+localhost:8082 serves the app and pro.localhost:8082 is rejected. See CONTINUE.md.
+
 ## Milestones and acceptance criteria
 
 1. **Inspection and design** — inspected Vuuut, Vuuut-pro and upstream Tinybird. Architecture, schema, security and API decisions documented. Complete.

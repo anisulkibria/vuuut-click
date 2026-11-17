@@ -1,5 +1,20 @@
 # Vuuut Click — continue from here
 
+## Hostname routing fix — 2026-11-17
+
+Application requests now require the hostname and port from `PUBLIC_URL`.
+Previously all names resolving to the listener (including `pro.localhost:8082`)
+served Click. The outer middleware now returns HTTP 421 before application
+processing for other/missing/conflicting hosts and ignores forwarded host claims.
+Private GET/HEAD health/readiness and authenticated metrics retain internal-address
+access. The intended local application URL remains `http://localhost:8082`.
+
+Verified formatting, Clippy with warnings denied and all 57 workspace tests,
+including real PostgreSQL/ClickHouse tests with `--include-ignored`. Built and
+installed the runtime and ran `./run.sh restart`. Live checks: localhost homepage,
+customer sign-in and owner sign-in 200; pro.localhost homepage/sign-in 421;
+forwarded-host spoof 421; internal readiness 200. No commit or push.
+
 Last handoff: 2026-11-10 (Asia/Dhaka), updated the same day after the native cutover below. Priorities 1–6 are implemented in the authorized local scope. Priority 6 release packages/contracts/runbooks and local verification are complete; remote final-revision CI, registry publication and production acceptance remain external gates. The user handles commits/pushes. Public-domain work is deferred and no Hostinger site is authorized. Main remains on http://localhost:8082 with real TEST Stripe/scoped SMTP and Priority 5 operations. Local databases now run natively; see the final native macOS checkpoint. No commit or push.
 
 ## What the user is building

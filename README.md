@@ -25,6 +25,10 @@ its log. The launcher manages only this project's native databases and retains
 all data on stop/restart. Ports remain app 8082, PostgreSQL 55432 and ClickHouse
 HTTP 58123, bound to loopback. Rust binaries are installed outside build caches.
 
+Application requests must match the hostname and port in `PUBLIC_URL` (locally
+`localhost:8082`). Other hosts, including `pro.localhost:8082`, receive HTTP 421.
+Private health/readiness probes and authenticated metrics can use internal addresses.
+
 For an existing Docker installation, use **`./run.sh migrate-docker` once** to
 preserve accounts, credentials and analytics before switching. Source Docker
 volumes remain intact as rollback copies. Fresh installations need no Docker.
