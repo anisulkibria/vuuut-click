@@ -4,7 +4,7 @@
 
 Click was brought in line with the CMS and Vuuut Pro of December 2026: see the
 first entry of [CHANGELOG.md](CHANGELOG.md) for what was broken and what
-changed. It is made to run at `https://click.vuuut.com`, installed with
+changed. It runs at `https://click.vuuut.com` since 2026-12-29, installed with
 [deploy/server](deploy/server/README.md) on the server of Vuuut Pro.
 
 Decisions: visitors are counted without a cookie (`consentRequired: false`),
