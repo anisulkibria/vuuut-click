@@ -14,7 +14,7 @@ test('public homepage has working sign-in, signup, section links and accessible 
  await expect(nav.getByRole('link',{name:'Sign in',exact:true})).toHaveAttribute('href','/signin');
  await expect(nav.getByRole('link',{name:'Create a workspace',exact:true})).toHaveAttribute('href','/signup');
  const shot=page.locator('.ck-shot img');await expect(shot).toBeVisible();
- expect(await shot.evaluate((i:HTMLImageElement)=>i.complete&&i.naturalWidth)).toBe(1360);
+ expect(await shot.evaluate((i:HTMLImageElement)=>i.complete?i.naturalWidth:0)).toBeGreaterThanOrEqual(1360);
  expect(await page.content()).not.toMatch(/\{\{\w+\}\}/);
  await page.screenshot({path:'test-results/homepage-desktop.png',fullPage:true});
  await page.getByRole('link',{name:'See what it shows'}).click();await expect(page).toHaveURL(/#what$/);

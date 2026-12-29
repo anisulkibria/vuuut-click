@@ -378,6 +378,7 @@ body { margin: 0; background: var(--surface); color: var(--on-surface); font-fam
 .ck-note { margin-top: 22px; font-size: 14.5px; color: var(--muted); }
 .ck-shot { border-radius: 16px; overflow: hidden; border: 1px solid var(--outline); background: var(--card); box-shadow: var(--lp-shadow-lg); }
 .ck-shot img { display: block; width: 100%; height: auto; }
+.ck-shot figcaption { padding: 10px 16px; border-top: 1px solid var(--outline); font-size: 13.5px; color: var(--muted); }
 
 .ck-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .ck-cards h3 { font-size: 22px; }

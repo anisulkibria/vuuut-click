@@ -407,7 +407,8 @@ impl Store {
             bounce_rate: if totals.sessions == 0 {
                 0.0
             } else {
-                bounced.count as f64 * 100.0 / totals.sessions as f64
+                // One decimal: a reader of the report needs no more.
+                (bounced.count as f64 * 1000.0 / totals.sessions as f64).round() / 10.0
             },
             timeseries,
         })

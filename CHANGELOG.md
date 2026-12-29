@@ -8,12 +8,15 @@ Fixed
 - Without a cookie, every page counted as a new visitor and every visit as a bounce. The server now recognises a visitor within one day, with a random key that is deleted when the day ends. Nothing is stored in the browser.
 - Custom domains already proved at the hosting platform needed a second DNS record at Click. A platform can be registered with `--trust-domains`.
 - All sites of one server shared the request budget of a single visitor. `PLATFORM_ADDRESSES` lists such servers.
+- The reports inside a site's dashboard were refused with "not found" for every CMS signing under its new address, because one query still asked for the old one.
+- Pages with an address in Bangla, Arabic or another script had two entries, one of them unreadable (`/%E0%A6%…/`). They have one, written as people read it, and filters, funnels and page reports find it.
+- The bounce rate in a site's dashboard is rounded to one decimal.
 - Country-file updates could not be recorded, because the database refused the name of the check.
 - Pages asked for a favicon that did not exist, and owner directories had the same heading twice.
 
 Changed
 
-- Countries work without an account: `GEOIP_SOURCE=dbip` fetches DB-IP's free file weekly and shows its credit. MaxMind remains the alternative.
+- Countries work without an account: `GEOIP_SOURCE=dbip` fetches DB-IP's free file weekly and shows its credit, also in the reports inside a site's dashboard. MaxMind remains the alternative.
 - `SIGNUPS=closed` for an installation that only serves one platform, and `click-server owner-link <email>` to make its owner without a mail service.
 - The `pro` plan keeps two years of reports instead of 90 days, and sites of a platform get the full period of their plan.
 - Crawlers and link previews that say what they are are no longer counted.
