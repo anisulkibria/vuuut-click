@@ -69,8 +69,14 @@ async fn member(db: &vuuut_db::Db, id: &str) {
     sqlx::query("INSERT INTO members(id,uuid,transient_id,email,status,created_at) VALUES(?,?,?,?,'free',?)")
         .bind(id).bind(Uuid::new_v4().to_string()).bind(Uuid::new_v4().to_string()).bind(format!("{id}@native.test")).bind(vuuut_core::dates::now_db()).execute(db).await.unwrap();
 }
+/// The admin where the program mounts it.
+fn admin(state: &vuuut_api::AppState) -> axum::Router {
+    axum::Router::new()
+        .nest("/vuuut", vuuut_admin_ui::admin_ui_router(state.clone()))
+        .with_state(state.clone())
+}
 async fn ui(state: &vuuut_api::AppState, cookie: &str) -> (axum::http::StatusCode, String) {
-    let app = vuuut_admin_ui::admin_ui_router(state.clone()).with_state(state.clone());
+    let app = admin(state);
     let response = app
         .oneshot(
             axum::http::Request::builder()
@@ -197,7 +203,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     .await
     .unwrap());
     member(&state.db, "member-1").await;
-    vuuut_api::member_events::record_payment_once(
+    vuuut_api::members::events::record_payment_once(
         &state,
         "member-1",
         2000,
@@ -207,7 +213,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     )
     .await
     .unwrap();
-    vuuut_api::member_events::record_payment_once(
+    vuuut_api::members::events::record_payment_once(
         &state,
         "member-1",
         2000,
@@ -217,7 +223,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     )
     .await
     .unwrap();
-    vuuut_api::member_events::record_payment_once(
+    vuuut_api::members::events::record_payment_once(
         &state,
         "member-1",
         -500,
@@ -318,7 +324,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     .unwrap();
     assert_eq!(payload["stats"][0]["views"], 2);
     assert_eq!(payload["stats"][0]["visitors"], 1);
-    let post_app = vuuut_admin_ui::admin_ui_router(state.clone()).with_state(state.clone());
+    let post_app = admin(&state);
     let response = post_app
         .oneshot(
             axum::http::Request::builder()
@@ -347,8 +353,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
         !post_html.contains("Click could not load the CMS report"),
         "{post_html}"
     );
-    let response = vuuut_admin_ui::admin_ui_router(state.clone())
-        .with_state(state.clone())
+    let response = admin(&state)
         .oneshot(
             axum::http::Request::builder()
                 .uri("/vuuut/analytics/")
@@ -655,7 +660,7 @@ async fn standalone_native_admin_consent_rotation_disconnect_and_privilege_bound
     let key = click_server::auth::secret();
     sqlx::query("INSERT INTO api_keys(id,website_id,token_hash,label,scope) VALUES($1,$2,$3,'standalone test','integration')").bind(Uuid::new_v4()).bind(id).bind(click_core::digest(&key)).execute(&h.store.pg).await.unwrap();
     let (state, cookie) = cms(&origin, Value::Null).await;
-    let admin = vuuut_admin_ui::admin_ui_router(state.clone()).with_state(state.clone());
+    let admin = admin(&state);
     let server_state = state.clone();
     let server = tokio::spawn(async move {
         axum::serve(

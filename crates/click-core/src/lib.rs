@@ -173,7 +173,7 @@ impl BrowserEvent {
                 self.visitor_id.unwrap_or(self.session_id)
             )),
             name: self.name,
-            path: url.path().to_owned(),
+            path: readable_path(url.path()),
             referrer,
             utm_source: self.utm_source,
             utm_medium: self.utm_medium,
@@ -193,6 +193,51 @@ impl BrowserEvent {
             recipient_id: String::new(),
         })
     }
+}
+
+/// A page address as people read it, with letters of other scripts in place of
+/// `%E0%A6…`: the way the CMS and its reports write it. Everything stored or
+/// compared as a path goes through here, so one page has one spelling.
+///
+/// Only those letters are decoded. An encoded slash, question mark, percent
+/// sign or control character stays encoded, and bytes that are no text stay as
+/// they came. Characters that cannot be seen are dropped, as the CMS leaves them
+/// out of its addresses.
+pub fn readable_path(path: &str) -> String {
+    let bytes = path.as_bytes();
+    let escaped = |i: usize| -> Option<u8> {
+        if bytes.get(i) != Some(&b'%') {
+            return None;
+        }
+        let hex = |b: &u8| (*b as char).to_digit(16);
+        let b = (hex(bytes.get(i + 1)?)? * 16 + hex(bytes.get(i + 2)?)?) as u8;
+        (b >= 0x80).then_some(b)
+    };
+    let mut out = String::with_capacity(path.len());
+    let (mut i, mut plain) = (0, 0);
+    while i < bytes.len() {
+        if escaped(i).is_none() {
+            i += 1;
+            continue;
+        }
+        out.push_str(&path[plain..i]);
+        let from = i;
+        let mut run = Vec::new();
+        while let Some(b) = escaped(i) {
+            run.push(b);
+            i += 3;
+        }
+        match std::str::from_utf8(&run) {
+            Ok(text) if !text.contains(char::is_control) => out.push_str(text),
+            _ => out.push_str(&path[from..i]),
+        }
+        plain = i;
+    }
+    out.push_str(&path[plain..]);
+    out.retain(|c| {
+        !matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{feff}')
+    });
+    out
 }
 
 /// Compare two strings without letting the time taken reveal where they
@@ -320,6 +365,26 @@ mod tests {
         assert_eq!(a.referrer, "search.example");
         assert_ne!(a.visitor_id, b.visitor_id);
         assert!(!serde_json::to_string(&a).unwrap().contains("secret"));
+    }
+    #[test]
+    fn pages_in_every_script_have_one_readable_address() {
+        let mut e = event();
+        e.url = "https://example.com/বাংলা-সংবাদ/?token=secret".into();
+        let clean = e.clean(Uuid::new_v4(), "https://example.com").unwrap();
+        assert_eq!(clean.path, "/বাংলা-সংবাদ/");
+        for (sent, read) in [
+            ("/%E0%A6%96%E0%A6%AC%E0%A6%B0/", "/খবর/"),
+            ("/%e0%a6%96%e0%a6%ac%e0%a6%b0/", "/খবর/"),
+            ("/খবর/", "/খবর/"),
+            ("/a%2Fb%3Fc%25/", "/a%2Fb%3Fc%25/"),
+            ("/%FF%FE/", "/%FF%FE/"),
+            ("/%C2%80/", "/%C2%80/"),
+            ("/%E2%80%AEtxt/", "/txt/"),
+            ("/100%/", "/100%/"),
+            ("/%E0%A6", "/%E0%A6"),
+        ] {
+            assert_eq!(readable_path(sent), read);
+        }
     }
     #[test]
     fn rejects_foreign_origin_and_properties() {

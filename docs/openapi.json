@@ -7172,6 +7172,24 @@
               },
               "additionalProperties": false
             }
+          },
+          "country_credit": {
+            "type": "object",
+            "description": "Credit the country data asks for; show it beside countries.",
+            "required": [
+              "text",
+              "url"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [

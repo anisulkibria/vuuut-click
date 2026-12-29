@@ -69,6 +69,7 @@ GEOIP_SOURCE=dbip
 DISTRIBUTED_LIMITS=true
 ABUSE_HASH_KEY=$(random)
 CONNECTIONS_KEY=$(random)
+METRICS_BEARER_TOKEN=$(random)
 CONNECTIONS_DATA_DIR=/var/lib/vuuut-click/connections
 RUST_LOG=click_server=info,tower_http=info
 ENV
@@ -90,7 +91,8 @@ else
 fi
 new=/opt/vuuut-click/bin/click-server-$(sha256sum "$built" | cut -c1-16)
 [[ -x $new ]] || install -m 755 "$built" "$new"
-previous=$(readlink -f /opt/vuuut-click/bin/click-server 2>/dev/null || true)
+# `-e`: on the first install there is no program before this one.
+previous=$(readlink -e /opt/vuuut-click/bin/click-server || true)
 
 # -- services -------------------------------------------------------------------------
 install -m 755 "$here/vuuut-click" "$here/vuuut-click-events" /usr/local/sbin/

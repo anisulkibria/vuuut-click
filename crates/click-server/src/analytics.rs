@@ -282,8 +282,12 @@ pub async fn funnel_report(
     start: u32,
     end: u32,
 ) -> AppResult<FunnelReport> {
-    let steps: Vec<FunnelStep> =
+    let mut steps: Vec<FunnelStep> =
         serde_json::from_value(funnel.steps).map_err(ApiError::internal)?;
+    // A page copied from the address bar arrives encoded.
+    for step in steps.iter_mut().filter(|s| s.kind != "event") {
+        step.value = click_core::readable_path(&step.value);
+    }
     validate(&FunnelInput {
         name: funnel.name.clone(),
         steps: steps.clone(),

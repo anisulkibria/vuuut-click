@@ -634,8 +634,10 @@ async fn verify(
 
 /// The native bearer only authorizes one site's read APIs; no customer cookie
 /// or workspace membership is minted. Revocation and suspension are immediate.
+/// The issuer was checked in full when it registered (`staff_issuer`); here it
+/// only has to still belong to the website's address, which may have changed.
 pub async fn authorized_site(s: &AppState, token: &str, id: Uuid) -> AppResult<Option<Website>> {
-    Ok(sqlx::query_as("SELECT w.id,w.organization_id,w.name,w.origin,w.collection_id,w.verification_token,w.verified_at,w.active,w.is_demo FROM native_sessions ns JOIN native_connections nc ON nc.website_id=ns.website_id JOIN api_keys k ON k.id=nc.key_id JOIN websites w ON w.id=ns.website_id JOIN organizations o ON o.id=w.organization_id WHERE ns.token_hash=$1 AND ns.website_id=$2 AND ns.expires_at>now() AND ns.generation=nc.generation AND nc.connected AND k.revoked_at IS NULL AND w.active AND w.deletion_requested_at IS NULL AND w.verified_at IS NOT NULL AND nc.issuer=w.origin || '/ghost/api/admin/' AND o.status='active' AND NOT EXISTS(SELECT 1 FROM integration_mappings m JOIN native_platforms p ON p.id=m.platform_id WHERE m.website_id=w.id AND NOT p.active)")
+    Ok(sqlx::query_as("SELECT w.id,w.organization_id,w.name,w.origin,w.collection_id,w.verification_token,w.verified_at,w.active,w.is_demo FROM native_sessions ns JOIN native_connections nc ON nc.website_id=ns.website_id JOIN api_keys k ON k.id=nc.key_id JOIN websites w ON w.id=ns.website_id JOIN organizations o ON o.id=w.organization_id WHERE ns.token_hash=$1 AND ns.website_id=$2 AND ns.expires_at>now() AND ns.generation=nc.generation AND nc.connected AND k.revoked_at IS NULL AND w.active AND w.deletion_requested_at IS NULL AND w.verified_at IS NOT NULL AND starts_with(nc.issuer,w.origin || '/') AND o.status='active' AND NOT EXISTS(SELECT 1 FROM integration_mappings m JOIN native_platforms p ON p.id=m.platform_id WHERE m.website_id=w.id AND NOT p.active)")
         .bind(digest(token)).bind(id).fetch_optional(&s.store.pg).await?)
 }
 
@@ -653,6 +655,14 @@ struct NativeReport {
     page: Option<PageReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     stats: Option<Vec<CmsStat>>,
+    /// Shown beside countries, wherever the CMS shows them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    country_credit: Option<CountryCredit>,
+}
+#[derive(Serialize)]
+struct CountryCredit {
+    text: &'static str,
+    url: &'static str,
 }
 #[derive(Serialize, clickhouse::Row, Deserialize)]
 struct CmsStat {
@@ -677,6 +687,10 @@ async fn report(
 ) -> AppResult<Json<NativeReport>> {
     let (site, _, _permit) = auth::authorize_report(&s, &h, id).await?;
     let (start, end) = cms_range(&q)?;
+    let q = ReportQuery {
+        path: q.path.as_deref().map(click_core::readable_path),
+        ..q
+    };
     if q.path.as_ref().is_some_and(|p| {
         !p.starts_with('/')
             || p.starts_with("//")
@@ -747,6 +761,8 @@ async fn report(
         activity,
         page,
         stats,
+        country_credit: crate::integrations::country_credit(&s)
+            .map(|(text, url)| CountryCredit { text, url }),
     }))
 }
 

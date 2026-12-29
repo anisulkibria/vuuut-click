@@ -44,6 +44,8 @@ settings of the service. `journalctl -u vuuut-click` has the log.
   Saving MaxMind credentials in the owner console replaces it.
 - `ABUSE_HASH_KEY`, `CONNECTIONS_KEY`: random, made on this machine. Without the
   second, credentials saved in the owner console cannot be read again.
+- `METRICS_BEARER_TOKEN`: random too, for a monitoring tool that wants to read
+  `/internal/metrics`. Nobody gets in without it.
 
 ## Backups
 

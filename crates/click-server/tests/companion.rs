@@ -106,8 +106,38 @@ async fn a_site_connects_with_the_address_its_admin_really_has() {
             .unwrap()
             .status();
         assert_eq!(status, expected, "{issuer}");
+        // Connecting is half of it: a staff member then has to see a report.
+        if expected == StatusCode::OK {
+            assert_eq!(read_report(&h, &c, &site).await, StatusCode::OK, "{issuer}");
+        }
     }
+    // What was granted for one address is worth nothing at the next.
+    sqlx::query("UPDATE websites SET origin='https://one.sites.example.co' WHERE id=$1::uuid")
+        .bind(site["website_id"].as_str().unwrap())
+        .execute(&h.store.pg)
+        .await
+        .unwrap();
+    assert_eq!(read_report(&h, &c, &site).await, StatusCode::NOT_FOUND);
     h.finish().await;
+}
+
+/// Ask for a report the way a CMS does, once Click has exchanged its staff
+/// assertion for a read token of the present connection.
+async fn read_report(h: &Harness, c: &reqwest::Client, site: &Value) -> StatusCode {
+    let id = site["website_id"].as_str().unwrap();
+    let token = click_server::auth::secret();
+    sqlx::query("INSERT INTO native_sessions(token_hash,website_id,generation,expires_at) SELECT $1,website_id,generation,now()+interval '1 minute' FROM native_connections WHERE website_id=$2::uuid")
+        .bind(click_core::digest(&token))
+        .bind(id)
+        .execute(&h.store.pg)
+        .await
+        .unwrap();
+    c.get(format!("{}/v1/websites/{id}/native-report?days=30", h.base))
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap()
+        .status()
 }
 
 #[tokio::test]
@@ -357,5 +387,77 @@ async fn our_own_servers_have_room_for_every_site_they_host() {
     }
     assert_eq!(ask("203.0.113.40").await, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(ask("198.51.100.20").await, StatusCode::OK);
+    h.finish().await;
+}
+
+#[tokio::test]
+#[ignore = "requires development PostgreSQL and ClickHouse"]
+async fn a_page_with_a_bangla_address_has_one_readable_report() {
+    let h = Harness::new().await;
+    let c = h.client();
+    platform(&h, false).await;
+    let origin = "https://khobor.sites.example.com";
+    let site = provision(&h, &c, "khobor", 1, origin, "pro").await;
+    let id = site["website_id"].as_str().unwrap();
+    let status = c
+        .post(format!("{}/native/v1/websites/{id}/connect", h.base))
+        .bearer_auth(site["integration_key"].as_str().unwrap())
+        .json(&json!({"issuer":format!("{origin}/vuuut/api/admin/"),"jwks":jwks()}))
+        .send()
+        .await
+        .unwrap()
+        .status();
+    assert_eq!(status, StatusCode::OK);
+    // A browser reports the address encoded, with and without the last slash.
+    let events: Vec<Value> = [
+        "%E0%A6%96%E0%A6%AC%E0%A6%B0/",
+        "%e0%a6%96%e0%a6%ac%e0%a6%b0",
+    ]
+    .iter()
+    .map(|page| {
+        json!({"event_id":uuid::Uuid::new_v4(),"session_id":uuid::Uuid::new_v4(),
+                   "name":"pageview","url":format!("{origin}/{page}")})
+    })
+    .collect();
+    let status = c
+        .post(format!(
+            "{}/v1/collect/{}",
+            h.base,
+            site["collection_id"].as_str().unwrap()
+        ))
+        .header("origin", origin)
+        .json(&json!({"cookieless":true,"events":events}))
+        .send()
+        .await
+        .unwrap()
+        .status();
+    assert_eq!(status, StatusCode::ACCEPTED);
+    h.store.drain_once().await.unwrap();
+
+    let token = click_server::auth::secret();
+    sqlx::query("INSERT INTO native_sessions(token_hash,website_id,generation,expires_at) SELECT $1,website_id,generation,now()+interval '1 minute' FROM native_connections WHERE website_id=$2::uuid")
+        .bind(click_core::digest(&token))
+        .bind(id)
+        .execute(&h.store.pg)
+        .await
+        .unwrap();
+    for asked in ["/খবর/", "/%E0%A6%96%E0%A6%AC%E0%A6%B0/"] {
+        let report: Value = c
+            .get(format!("{}/v1/websites/{id}/native-report", h.base))
+            .query(&[("days", "7"), ("metric", "content"), ("path", asked)])
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(report["page"]["pageviews"], 2, "{asked}");
+        assert_eq!(report["page"]["visitors"], 1, "{asked}");
+        assert_eq!(report["stats"][0]["label"], "/খবর/", "{asked}");
+        assert_eq!(report["stats"].as_array().unwrap().len(), 1, "{asked}");
+    }
     h.finish().await;
 }
