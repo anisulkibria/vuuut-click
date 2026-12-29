@@ -1,77 +1,78 @@
 <div class="lp landing">
   <header class="lp-nav lp-glass">
-    <a class="lp-brand" href="/" aria-label="Vuuut Click home"><span class="lp-brand-mark" aria-hidden="true">v<span>↗</span></span><span>vuuut<span class="lp-brand-sub">CLICK</span></span></a>
-    <nav class="lp-nav-links" aria-label="Main navigation"><a href="#features">The little details</a><a href="#privacy">Privacy</a><a href="#how-it-works">How it works</a><a href="#faq">Good questions</a></nav>
-    <div class="lp-nav-act"><a class="lp-login" href="/signin">Log in</a><a class="lp-btn lp-btn-sm" href="/signup">Get started<svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></div>
+    <a class="lp-brand" href="/" aria-label="Vuuut Click, home"><span class="lp-brand-mark" aria-hidden="true">v<span>↗</span></span><span>vuuut<span class="lp-brand-sub">CLICK</span></span></a>
+    <nav class="lp-nav-links" aria-label="Primary"><a href="#what">What you see</a><a href="#privacy">Privacy</a><a href="#where">Where it runs</a><a href="#questions">Questions</a></nav>
+    <div class="lp-nav-act">{{nav}}</div>
   </header>
 
   <main id="main">
     <section class="ck-hero lp-wrap" aria-labelledby="hero-title">
-      <div class="ck-hero-copy">
-        <span class="lp-eyebrow lp-in"><span class="lp-dot"></span>A little clarity goes a long way</span>
-        <h1 id="hero-title" class="lp-in lp-in-2">Behind every<br>click, a little<br><em>possibility.</em></h1>
-        <p class="lp-lede lp-in lp-in-3">Get to know the people finding your corner of the internet. Thoughtful website analytics that turn a little curiosity into your next good idea.</p>
-        <div class="lp-actions lp-in lp-in-4"><a class="lp-btn lp-btn-lg" href="/signup">Find your next insight<svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a><a class="lp-btn lp-btn-lg lp-btn-glass" href="#features">Take a closer look<svg class="lp-i ck-down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></div>
-        <ul class="ck-hero-notes lp-in lp-in-5"><li>No fingerprinting</li><li>No raw IPs stored</li><li>Self-hostable</li></ul>
+      <div>
+        <h1 id="hero-title">Analytics for your Vuuut site.</h1>
+        <p class="lp-lede">See how many people visit, which pages they read and where they come from. The reports are in the dashboard you already use, and nothing is kept in your readers' browsers.</p>
+        <div class="ck-act">{{action}}<a class="ck-link" href="#what">See what it shows</a></div>
+        <p class="ck-note">Every site on Vuuut Pro is connected when it goes online.</p>
       </div>
-
-      <figure class="ck-stage lp-in lp-in-3" aria-labelledby="preview-caption">
-        <div class="ck-dash lp-glass">
-          <div class="ck-dash-in">
-            <div class="ck-dash-top"><span class="ck-site"><span class="ck-site-mark" aria-hidden="true">v</span>Your little corner</span><span class="ck-period">This week<svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></span></div>
-            <div class="ck-metrics">
-              <div><span>Visitors</span><b>2,481</b><i class="up">↑ 12%</i></div>
-              <div><span>Page views</span><b>6,902</b><i class="up">↑ 8%</i></div>
-              <div class="live"><span>Right now</span><b>12</b><i><span class="lp-dot"></span>live</i></div>
-            </div>
-            <svg class="ck-chart" viewBox="0 0 430 150" preserveAspectRatio="none" role="img" aria-label="An illustrative traffic trend rising through the week">
-              <defs><linearGradient id="ck-wash" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-              <path class="ck-grid" d="M0 20H430M0 60H430M0 100H430M0 140H430"/>
-              <path class="ck-fill" d="M0 126C23 126 27 104 48 107S75 118 96 94S120 82 145 88S172 105 193 68S224 50 243 62S268 70 292 37S320 50 341 27S370 40 390 14S416 22 430 8V140H0Z"/>
-              <path class="ck-line" pathLength="1" d="M0 126C23 126 27 104 48 107S75 118 96 94S120 82 145 88S172 105 193 68S224 50 243 62S268 70 292 37S320 50 341 27S370 40 390 14S416 22 430 8"/>
-              <circle class="ck-point" cx="292" cy="37" r="6"/>
-            </svg>
-            <div class="ck-days" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-            <ul class="ck-sources" aria-hidden="true">
-              <li><span>A shared link</span><span class="bar b1"></span><b>41%</b></li>
-              <li><span>Search</span><span class="bar b2"></span><b>33%</b></li>
-              <li><span>Your newsletter</span><span class="bar b3"></span><b>18%</b></li>
-            </ul>
-          </div>
-        </div>
-        <div class="ck-note lp-glass lp-floaty" aria-hidden="true"><span class="ck-note-ic">✳</span><span>Oh, that's interesting.<small>The start of something good.</small></span></div>
-        <div class="ck-goal lp-glass lp-floaty lp-floaty-2" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="17"/><path d="M22 5a17 17 0 1 1-16 11.300"/></svg><span>Newsletter signup<small>Goal reached</small></span></div>
-        <figcaption id="preview-caption">A little glimpse of the possibilities. <span>Product illustration</span></figcaption>
-      </figure>
+      <figure class="ck-shot"><img src="/assets/landing-dashboard.webp" alt="An analytics overview: visitors, page views, visits and bounce rate, a chart of daily traffic, and the most read pages" width="1360" height="900"></figure>
     </section>
 
-    <section class="ck-strip lp-wrap lp-glass" aria-label="Made for your website"><p>For the things you put out into the world.</p><div><span class="lp-chip"><svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h4"/></svg>Publications</span><span class="lp-chip"><svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v12H4zM8 8V6a4 4 0 0 1 8 0v2"/></svg>Online stores</span><span class="lp-chip"><svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v14H3zM8 7V4h8v3M3 12h18"/></svg>Portfolios</span><span class="lp-chip"><svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.500 6.500L21 12l-6.500 2.500L12 21l-2.500-6.500L3 12l6.500-2.500z"/></svg>Your next big thing</span></div></section>
-
-    <section id="features" class="lp-sec lp-wrap" aria-labelledby="features-title">
-      <div class="lp-head lp-rise"><span class="lp-eyebrow">Less guesswork. More good ideas.</span><h2 id="features-title">Small details.<br><em>A world of understanding.</em></h2><p>The useful things, brought together — so you can spend more time on what you love.</p></div>
-      <div class="lp-bento">
-        <article class="lp-card lp-glass lp-s7 lp-rise ck-audience"><span class="lp-ic t-blue" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span><h3>A hello from somewhere new.</h3><p>Discover where your visitors come from, the devices and browsers they use, and the pages that catch their eye.</p>
-          <div class="lp-art ck-globe" aria-hidden="true"><svg viewBox="0 0 520 190"><g class="g"><ellipse cx="260" cy="150" rx="230" ry="132"/><ellipse cx="260" cy="150" rx="150" ry="132"/><ellipse cx="260" cy="150" rx="62" ry="132"/><path d="M36 120h448M70 72h380M118 36h284M30 168h460"/></g><path class="c" d="M120 104Q250-30 392 92M120 104Q210 96 290 164"/><circle class="n" cx="120" cy="104" r="6"/><circle class="n" cx="392" cy="92" r="6"/><circle class="n" cx="290" cy="164" r="6"/></svg><span class="lp-chip c1">Lisbon · mobile</span><span class="lp-chip c2">Osaka · desktop</span><span class="lp-chip c3">Closer than you think</span></div></article>
-
-        <article class="lp-card lp-glass lp-s5 lp-rise"><span class="lp-ic t-amber" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><path d="M5 19V5m0 14h14M8 14l4-4 3 2 5-6"/></svg></span><h3>Find what brings them here.</h3><p>A search, a shared link, a thoughtful newsletter. See the sources and campaigns introducing people to you.</p>
-          <ul class="lp-art ck-bars" aria-hidden="true"><li><span>A shared link</span><span class="bar b1"></span></li><li><span>A little search</span><span class="bar b2"></span></li><li><span>Your newsletter</span><span class="bar b3"></span></li><li><span>A campaign</span><span class="bar b4"></span></li></ul></article>
-
-        <article class="lp-card lp-glass lp-s5 lp-rise"><span class="lp-ic t-green" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m10 12 1.500 1.500 3-3"/></svg></span><h3>The moments that matter.</h3><p>A signup. A download. A meaningful little action. Create custom events and goals around what matters to your website.</p>
-          <div class="lp-art ck-ring" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="48"/><path d="M60 12a48 48 0 1 1-45.600 33"/></svg><span><b>One step closer.</b>Every goal, counted as it happens.</span></div></article>
-
-        <article class="lp-card lp-glass lp-s7 lp-rise"><span class="lp-ic t-purple" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg></span><h3>The pages doing the quiet work.</h3><p>See which pages are read the most and where each visit begins — so you know what to write, fix, or make more of.</p>
-          <ul class="lp-art ck-pages" aria-hidden="true"><li><code>/</code><span class="bar b1"></span></li><li><code>/journal/a-slow-morning</code><span class="bar b2"></span></li><li><code>/shop/prints</code><span class="bar b3"></span></li></ul></article>
+    <section class="lp-sec lp-wrap" id="what">
+      <div class="lp-head lp-rise"><h2>What you <em>can see.</em></h2><p>Open Analytics in your site's dashboard and choose a period. Everything here is counted for your own site only.</p></div>
+      <div class="ck-cards">
+        <article class="lp-card lp-glass lp-rise"><span class="lp-ic t-blue" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><path d="M5 19V5m0 14h14M8 14l4-4 3 2 5-6"/></svg></span><h3>Visitors and pages</h3><p>Visitors, visits and page views by day, compared with the period before, and the pages people read most.</p></article>
+        <article class="lp-card lp-glass lp-rise"><span class="lp-ic t-amber" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .400l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500"/><path d="M14 10a4 4 0 0 0-6-.400l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500"/></svg></span><h3>Sources</h3><p>The searches, sites and links that sent people to you, and how each tagged campaign did.</p></article>
+        <article class="lp-card lp-glass lp-rise"><span class="lp-ic t-green" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.600 2.500 15.400 0 18M12 3c-2.500 2.600-2.500 15.400 0 18"/></svg></span><h3>Countries and devices</h3><p>Which countries your readers are in, and whether they use a phone, a tablet or a computer.</p></article>
+        <article class="lp-card lp-glass lp-rise"><span class="lp-ic t-purple" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><h3>Newsletters</h3><p>Each edition you sent, with the emails that opened it and the links that were followed.</p></article>
+        <article class="lp-card lp-glass lp-rise"><span class="lp-ic t-teal" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.200"/><path d="M3.500 19c.800-3 3-4.600 5.500-4.600s4.700 1.600 5.500 4.600"/><path d="M18 8v6M15 11h6"/></svg></span><h3>Members and income</h3><p>New members, subscriptions that started or ended, payments and refunds, in the currency they were made in.</p></article>
+        <article class="lp-card lp-glass lp-rise"><span class="lp-ic" aria-hidden="true"><svg class="lp-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg></span><h3>Right now</h3><p>How many people were on your site in the last five minutes.</p></article>
       </div>
     </section>
 
-    <section id="privacy" class="lp-wrap" aria-labelledby="privacy-title"><div class="lp-night ck-privacy lp-rise"><div><span class="lp-eyebrow">A thoughtful way to understand</span><h2 id="privacy-title">Your visitors are people.<br><em>Let's keep it that way.</em></h2><p>Get useful insights with a little more care. Consent controls, random identifiers, and no raw IP addresses stored with your events.</p><a href="#faq" class="lp-btn lp-btn-tonal">A little more about privacy<svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></div><ul class="ck-values"><li class="lp-night-glass"><span aria-hidden="true">01</span><p>No fingerprinting.<small>Random identifiers for visitor and session counts.</small></p></li><li class="lp-night-glass"><span aria-hidden="true">02</span><p>Respect the choice.<small>Consent controls, Do Not Track, and Global Privacy Control.</small></p></li><li class="lp-night-glass"><span aria-hidden="true">03</span><p>Keep it close.<small>Run your analytics on your own infrastructure.</small></p></li></ul></div></section>
+    <section class="lp-wrap" id="privacy">
+      <div class="lp-night ck-privacy lp-rise">
+        <div><h2>Your readers <em>are not followed.</em></h2><p>Click counts visits without building a record of anyone.</p></div>
+        <ul class="ck-values">
+          <li class="lp-night-glass"><b>Nothing is kept in the browser</b><p>No cookie and no storage. You can choose to ask for permission and count returning readers instead.</p></li>
+          <li class="lp-night-glass"><b>Network addresses are not stored</b><p>The address is used once, to find the country and to tell two readers apart, and is then forgotten.</p></li>
+          <li class="lp-night-glass"><b>A new number every day</b><p>The key that tells readers apart is deleted at the end of the day, so nobody can be followed from one day to the next.</p></li>
+          <li class="lp-night-glass"><b>A reader can say no</b><p>Do Not Track, Global Privacy Control and a refused cookie banner are all respected.</p></li>
+        </ul>
+      </div>
+    </section>
 
-    <section id="how-it-works" class="lp-sec lp-wrap" aria-labelledby="how-title"><div class="lp-head lp-head-center lp-rise"><span class="lp-eyebrow">A small start. A new perspective.</span><h2 id="how-title">From “I wonder”<br><em>to “now I know.”</em></h2></div><ol class="ck-steps"><li class="lp-card lp-glass lp-rise"><span class="ck-num" aria-hidden="true">1</span><h3>Make yourself at home.</h3><p>Create your workspace and add your website. One place for the things you're building.</p></li><li class="lp-card lp-glass lp-rise"><span class="ck-num" aria-hidden="true">2</span><h3>A little connection.</h3><p>Verify your domain, add your tracking script, and connect your consent controls.</p></li><li class="lp-card lp-glass lp-rise"><span class="ck-num" aria-hidden="true">3</span><h3>Follow your curiosity.</h3><p>Explore your traffic, pages, sources, and goals. Let the little details point you forward.</p></li></ol></section>
+    <section class="lp-sec lp-wrap" id="where">
+      <div class="lp-head lp-rise"><h2>Where <em>it runs.</em></h2></div>
+      <div class="ck-two">
+        <article class="lp-card lp-glass lp-rise"><h3>On Vuuut Pro</h3><p>There is nothing to install and no code to paste. A site is connected when it goes online, and the connection follows it when you change its domain, move it or delete it.</p><p><a class="lp-link" href="https://pro.vuuut.com/">Vuuut Pro</a></p></article>
+        <article class="lp-card lp-glass lp-rise"><h3>On a server of your own</h3><p>Click is one program that uses PostgreSQL and ClickHouse. Run it yourself and connect a Vuuut site with a key, or count any other website with one line of script.</p><p><a class="lp-link" href="/v1/openapi.json">API reference</a></p></article>
+      </div>
+    </section>
 
-    <section id="faq" class="lp-sec lp-wrap lp-faq" aria-labelledby="faq-title"><div class="lp-head lp-rise"><span class="lp-eyebrow">A few things you might be wondering</span><h2 id="faq-title">Good questions.<br><em>Clear answers.</em></h2><p>Getting to know each other starts here.</p></div><div class="lp-qa lp-rise"><details class="lp-glass"><summary>Will it work with my website?<span aria-hidden="true"></span></summary><p>Vuuut Click uses a small browser script that works with websites built on any platform that lets you add custom scripts. Add your website, verify its domain, and follow the setup instructions in your workspace.</p></details><details class="lp-glass"><summary>What can I learn about my audience?<span aria-hidden="true"></span></summary><p>Explore page views, visitors, sessions, countries, devices, browsers, traffic sources, and campaigns. Track custom events and create goals for important actions on your website.</p></details><details class="lp-glass"><summary>How does visitor privacy work?<span aria-hidden="true"></span></summary><p>The tracker uses random identifiers and supports consent controls. It respects Do Not Track and Global Privacy Control, and raw IP addresses are not stored with events. Your collection settings and consent requirements still need to fit your audience and applicable rules.</p></details><details class="lp-glass"><summary>Can I run it on my own infrastructure?<span aria-hidden="true"></span></summary><p>Yes. Vuuut Click can run on your own infrastructure with the same analytics API and dashboard. Your self-hosted installation does not need a connection to a hosted analytics service.</p></details></div></section>
+    <section class="lp-sec lp-wrap lp-faq" id="questions">
+      <div class="lp-head lp-rise"><h2>Questions</h2></div>
+      <div class="lp-qa lp-rise">
+        <details class="lp-glass"><summary>How are visitors counted without a cookie?<span aria-hidden="true"></span></summary><p>From the website, the network address and the name of the browser, mixed with a random key that changes every day. Only the result is kept. Somebody who comes back tomorrow is counted as a visitor of that day.</p></details>
+        <details class="lp-glass"><summary>Do I need a cookie banner for it?<span aria-hidden="true"></span></summary><p>Click sets no cookie, but whether you have to ask depends on your country and on what else your site loads. The Cookies page in Vuuut can ask for you, and Click follows the answer.</p></details>
+        <details class="lp-glass"><summary>How long are the numbers kept?<span aria-hidden="true"></span></summary><p>Two years for a site on Vuuut Pro. When you delete a site, its numbers are deleted too.</p></details>
+        <details class="lp-glass"><summary>Can I turn it off?<span aria-hidden="true"></span></summary><p>Yes. Disconnect it in the settings of your site on Vuuut Pro and the site counts its own page views again, as it does on any other server.</p></details>
+        <details class="lp-glass"><summary>Does it slow my site down?<span aria-hidden="true"></span></summary><p>The script is under 6 KB and loads after your page. Your site works the same if Click cannot be reached.</p></details>
+      </div>
+    </section>
 
-    <section class="lp-wrap ck-final" aria-labelledby="final-title"><div class="ck-final-in lp-glass lp-rise"><span class="lp-eyebrow"><span class="lp-dot"></span>Your next good idea is in there somewhere</span><h2 id="final-title">Let's see where<br><em>a little curiosity takes you.</em></h2><a class="lp-btn lp-btn-lg" href="/signup">Make room for a little clarity<svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a><p>Already have a workspace? <a href="/signin">Log in here</a>.</p></div></section>
+    <section class="lp-wrap ck-close">
+      <div class="ck-cta lp-glass lp-rise"><h2>{{closing}}</h2>{{action}}</div>
+    </section>
   </main>
 
-  <footer class="lp-foot lp-wrap"><div class="lp-foot-in"><div class="lp-foot-brand"><a class="lp-brand" href="/" aria-label="Vuuut Click home"><span class="lp-brand-mark" aria-hidden="true">v<span>↗</span></span><span>vuuut<span class="lp-brand-sub">CLICK</span></span></a><p>A little insight. A world of possibility.</p></div><nav aria-label="Footer navigation"><div><h4>Product</h4><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#how-it-works">How it works</a></div><div><h4>Account</h4><a href="/signup">Create a workspace</a><a href="/signin">User log in</a><a href="/owner/signin">Owner sign in</a></div></nav></div><div class="lp-foot-end"><span>Independent analytics. Thoughtfully built.</span><span>Made with Rust. Made for people.</span></div></footer>
+  <footer class="lp-foot lp-wrap">
+    <div class="lp-foot-in">
+      <div class="lp-foot-brand"><a class="lp-brand" href="/" aria-label="Vuuut Click, home"><span class="lp-brand-mark" aria-hidden="true">v<span>↗</span></span><span>vuuut<span class="lp-brand-sub">CLICK</span></span></a><p>Website analytics by the people who make Vuuut.</p></div>
+      <nav aria-label="Footer">
+        <div><h4>Click</h4><a href="#what">What you see</a><a href="#privacy">Privacy</a><a href="#where">Where it runs</a></div>
+        <div><h4>Account</h4><a href="/signin">Sign in</a><a href="/owner/signin">Owner sign in</a></div>
+        <div><h4>Vuuut</h4><a href="https://vuuut.com/">The software</a><a href="https://pro.vuuut.com/">Vuuut Pro</a><a href="https://vuuut.com/docs/">Documentation</a></div>
+      </nav>
+    </div>
+    <div class="lp-foot-end"><span>© 2026 Vuuut</span></div>
+  </footer>
 </div>

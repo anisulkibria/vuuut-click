@@ -1167,6 +1167,11 @@
                     "items": {
                       "$ref": "#/components/schemas/BrowserEvent"
                     }
+                  },
+                  "cookieless": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "The browser holds no identity. The server assigns the visitor and the visit, and ignores session_id and visitor_id."
                   }
                 }
               }

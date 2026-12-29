@@ -41,7 +41,7 @@ pub(crate) fn document(title: &str, h: &HeaderMap, body: &str) -> Html<String> {
         .filter(|s| matches!(s.as_str(), "light" | "dark"))
         .unwrap_or_else(|| "system".into());
     Html(format!(
-        r##"<!doctype html><html lang="en" class="{theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>{} · Vuuut Click</title><link rel="stylesheet" href="/assets/app.css"></head><body><a class="skip" href="#main">Skip to content</a>{body}</body></html>"##,
+        r##"<!doctype html><html lang="en" class="{theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>{} · Vuuut Click</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M10 0h12a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10H3a3 3 0 0 1-3-3V10A10 10 0 0 1 10 0z' fill='%23984059'/%3E%3Ctext x='14' y='25' font-family='Georgia,serif' font-style='italic' font-size='25' fill='white' text-anchor='middle'%3Ev%3C/text%3E%3Cpath d='M21 11l5-5m-4 0h4v4' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"><link rel="stylesheet" href="/assets/app.css"></head><body><a class="skip" href="#main">Skip to content</a>{body}</body></html>"##,
         esc(title)
     ))
 }
@@ -108,7 +108,7 @@ pub(crate) fn with_sidebar(
         sidebar.title,
         h,
         &format!(
-            r#"<div class="app"><aside class="sidebar"><a class="brand" href="{}"><span class="brand-mark">v<span>↗</span></span><span>vuuut<span class="brand-sub">CLICK</span></span></a><div class="workspace-label">{}</div><nav aria-label="{}">{}</nav><div class="nav-divider"></div>{}<div class="sidebar-bottom"><div class="privacy-note"><span class="tiny-dot"></span> Your data. Your infrastructure.<small>Independent analytics, powered by Rust.</small></div>{}<div class="profile"><span class="avatar">{avatar}</span><span class="email">{}</span><form action="{}" method="post"><button class="logout" title="{}" aria-label="{}">↪</button></form></div></div></aside><main id="main">{body}</main></div>"#,
+            r#"<div class="app"><aside class="sidebar"><a class="brand" href="{}"><span class="brand-mark">v<span>↗</span></span><span>vuuut<span class="brand-sub">CLICK</span></span></a><div class="workspace-label">{}</div><nav aria-label="{}">{}</nav><div class="nav-divider"></div>{}<div class="sidebar-bottom">{}<div class="profile"><span class="avatar">{avatar}</span><span class="email">{}</span><form action="{}" method="post"><button class="logout" title="{}" aria-label="{}">↪</button></form></div></div></aside><main id="main">{body}</main></div>"#,
             esc(sidebar.home),
             esc(sidebar.heading),
             esc(sidebar.title),
@@ -176,22 +176,33 @@ pub(crate) fn shell(
         format!(r#"<div class="customer-console">{body}</div>"#),
     )
 }
-fn auth_page(h: &HeaderMap, signup: bool, error: Option<&str>) -> Html<String> {
+fn auth_page(s: &AppState, h: &HeaderMap, signup: bool, error: Option<&str>) -> Html<String> {
+    if signup && !s.config.signups {
+        return document(
+            "Sign-ups are closed",
+            h,
+            r#"<main id="main" class="auth-main"><div class="auth-card"><h2>Sign-ups are closed</h2><p>Click comes with every site on Vuuut Pro, and its reports are in the dashboard of that site. New accounts cannot be opened here.</p><p><a class="btn primary" href="https://pro.vuuut.com/">Go to Vuuut Pro</a></p><p class="auth-other">Already have an account? <a href="/signin">Sign in</a></p></div></main>"#,
+        );
+    }
     let (title, subtitle, action, button, other) = if signup {
         (
-            "Make every visit count.",
-            "Understand your audience. Build something that lasts.",
+            "Create a workspace",
+            "For you and the people you work with.",
             "/auth/register",
-            "Create your workspace",
+            "Create workspace",
             r#"Already have an account? <a href="/signin">Sign in</a>"#,
         )
     } else {
         (
-            "A clearer view starts here.",
-            "Welcome back to your corner of the internet.",
+            "Sign in",
+            "With the email address of your account.",
             "/auth/login",
             "Sign in",
-            r#"New to Vuuut Click? <a href="/signup">Create a workspace</a>"#,
+            if s.config.signups {
+                r#"New to Vuuut Click? <a href="/signup">Create a workspace</a>"#
+            } else {
+                r#"Looking for the reports of your site on Vuuut Pro? They are in that site's own dashboard."#
+            },
         )
     };
     let error = error
@@ -206,7 +217,7 @@ fn auth_page(h: &HeaderMap, signup: bool, error: Option<&str>) -> Html<String> {
         if signup { "Create account" } else { "Sign in" },
         h,
         &format!(
-            r#"<div class="auth-layout"><section class="auth-story"><a class="brand" href="/"><span class="brand-mark">v<span>↗</span></span><span>vuuut<span class="brand-sub">CLICK</span></span></a><div><span class="eyebrow">A LITTLE CLARITY GOES A LONG WAY</span><h1>Your audience.<br>Your next big idea.</h1><p>Thoughtful analytics for people<br>who care about what they create.</p><div class="story-art" aria-hidden="true"><svg viewBox="0 0 500 210"><path class="art-grid" d="M0 50H500M0 100H500M0 150H500M50 0V210M150 0V210M250 0V210M350 0V210M450 0V210"/><path class="art-fill" d="M0 180Q60 180 95 150T170 130T245 100T320 100T400 45T500 20V210H0Z"/><path class="art-line" d="M0 180Q60 180 95 150T170 130T245 100T320 100T400 45T500 20"/></svg><span>Good things grow with understanding.</span></div></div><p class="auth-foot">Built with Rust. Designed around you.</p></section><main id="main" class="auth-main"><div class="auth-card"><span class="pill">Privacy-conscious analytics</span><h2>{title}</h2><p>{subtitle}</p>{error}<form action="{action}" method="post" class="stack">{workspace}<label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input type="password" name="password" autocomplete="{}" minlength="12" maxlength="256" required placeholder="At least 12 characters"></label><button class="btn primary" type="submit">{button} {}</button></form><p class="auth-other">{other}</p><p class="auth-other"><a href="/forgot-password">Forgot your password?</a></p></div><div class="auth-theme">{}</div></main></div>"#,
+            r#"<div class="auth-layout"><section class="auth-story"><a class="brand" href="/"><span class="brand-mark">v<span>↗</span></span><span>vuuut<span class="brand-sub">CLICK</span></span></a><div><h1>Analytics for your Vuuut site.</h1><p>Visitors, pages, sources and countries, counted without cookies.</p><div class="story-art" aria-hidden="true"><svg viewBox="0 0 500 210"><path class="art-grid" d="M0 50H500M0 100H500M0 150H500M50 0V210M150 0V210M250 0V210M350 0V210M450 0V210"/><path class="art-fill" d="M0 180Q60 180 95 150T170 130T245 100T320 100T400 45T500 20V210H0Z"/><path class="art-line" d="M0 180Q60 180 95 150T170 130T245 100T320 100T400 45T500 20"/></svg></div></div></section><main id="main" class="auth-main"><div class="auth-card"><h2>{title}</h2><p>{subtitle}</p>{error}<form action="{action}" method="post" class="stack">{workspace}<label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input type="password" name="password" autocomplete="{}" minlength="12" maxlength="256" required placeholder="At least 12 characters"></label><button class="btn primary" type="submit">{button} {}</button></form><p class="auth-other">{other}</p><p class="auth-other"><a href="/forgot-password">Forgot your password?</a></p></div><div class="auth-theme">{}</div></main></div>"#,
             if signup {
                 "new-password"
             } else {
@@ -217,11 +228,11 @@ fn auth_page(h: &HeaderMap, signup: bool, error: Option<&str>) -> Html<String> {
         ),
     )
 }
-pub async fn signin(h: HeaderMap) -> Html<String> {
-    auth_page(&h, false, None)
+pub async fn signin(State(s): State<AppState>, h: HeaderMap) -> Html<String> {
+    auth_page(&s, &h, false, None)
 }
-pub async fn signup(h: HeaderMap) -> Html<String> {
-    auth_page(&h, true, None)
+pub async fn signup(State(s): State<AppState>, h: HeaderMap) -> Html<String> {
+    auth_page(&s, &h, true, None)
 }
 fn redirect_session(s: &AppState, token: &str, user: auth::User) -> Response {
     let mut r = auth::session_response(s, token, user);
@@ -238,7 +249,7 @@ pub async fn register(
     auth::csrf(&s, &h)?;
     match auth::register(&s, b).await {
         Ok((t, u)) => Ok(redirect_session(&s, &t, u)),
-        Err(e) => Ok((e.status, auth_page(&h, true, Some(e.message))).into_response()),
+        Err(e) => Ok((e.status, auth_page(&s, &h, true, Some(e.message))).into_response()),
     }
 }
 pub async fn login(
@@ -249,7 +260,7 @@ pub async fn login(
     auth::csrf(&s, &h)?;
     match auth::login(&s, b).await {
         Ok((t, u)) => Ok(redirect_session(&s, &t, u)),
-        Err(e) => Ok((e.status, auth_page(&h, false, Some(e.message))).into_response()),
+        Err(e) => Ok((e.status, auth_page(&s, &h, false, Some(e.message))).into_response()),
     }
 }
 pub async fn logout(State(s): State<AppState>, h: HeaderMap) -> AppResult<Response> {
@@ -327,11 +338,11 @@ pub async fn overview(
     let (start, end) = api::range(&api::Period { days: Some(days) })?;
     let view = q.view.as_deref().unwrap_or("overview");
     let title = match view {
-        "overview" => "The bigger picture.",
-        "audience" => "Meet your audience.",
-        "acquisition" => "See what brings them here.",
-        "content" => "Stories that find their people.",
-        "events" => "Small actions. Real progress.",
+        "overview" => "Overview",
+        "audience" => "Audience",
+        "acquisition" => "Acquisition",
+        "content" => "Content",
+        "events" => "Events and goals",
         _ => return Err(ApiError::not_found()),
     };
     let data = s.store.overview(&site, start, end).await?;
@@ -371,13 +382,13 @@ pub async fn overview(
         ""
     };
     let mut metrics = format!(
-        r#"<section class="metrics" aria-label="Key metrics">{}{}{}{}<div class="metric live-metric"><span class="metric-label"><span class="tiny-dot"></span> Active now</span><strong>{}</strong><span class="metric-note">Visitors in the last 5 minutes</span></div></section>"#,
+        r#"<section class="metrics" aria-label="Key metrics">{}{}{}{}<div class="metric live-metric"><span class="metric-label">Active now</span><strong>{}</strong><span class="metric-note">Visitors in the last 5 minutes</span></div></section>"#,
         metric(
             "Unique visitors",
             data.visitors,
             "Distinct IDs in this period"
         ),
-        metric("Page views", data.pageviews, "Every page, every visit"),
+        metric("Page views", data.pageviews, "All pages in this period"),
         metric("Sessions", data.sessions, "Visits with a page view"),
         format_args!(
             r#"<div class="metric"><span class="metric-label">Bounce rate</span><strong>{:.1}<span class="unit">%</span></strong><span class="metric-note">Sessions with one page view</span></div>"#,
@@ -393,26 +404,26 @@ pub async fn overview(
     let mut panels = String::new();
     let dimensions: &[(Dimension, &str, &str)] = match view {
         "audience" => &[
-            (Dimension::Countries, "Around the world", "Country"),
-            (Dimension::Devices, "Their devices", "Device"),
-            (Dimension::Browsers, "Their browsers", "Browser"),
+            (Dimension::Countries, "Countries", "Country"),
+            (Dimension::Devices, "Devices", "Device"),
+            (Dimension::Browsers, "Browsers", "Browser"),
             (
                 Dimension::OperatingSystems,
-                "Their operating systems",
+                "Operating systems",
                 "Operating system",
             ),
         ],
         "acquisition" => &[
-            (Dimension::Referrers, "Where they find you", "Source"),
-            (Dimension::Campaigns, "Your campaigns", "Campaign"),
+            (Dimension::Referrers, "Sources", "Source"),
+            (Dimension::Campaigns, "Campaigns", "Campaign"),
         ],
-        "content" => &[(Dimension::Pages, "Pages worth a visit", "Page")],
-        "events" => &[(Dimension::Events, "Actions that matter", "Event")],
+        "content" => &[(Dimension::Pages, "Pages", "Page")],
+        "events" => &[(Dimension::Events, "Events", "Event")],
         _ => &[
-            (Dimension::Pages, "Pages worth a visit", "Page"),
-            (Dimension::Referrers, "Where they find you", "Source"),
-            (Dimension::Countries, "Around the world", "Country"),
-            (Dimension::Devices, "Their devices", "Device"),
+            (Dimension::Pages, "Pages", "Page"),
+            (Dimension::Referrers, "Sources", "Source"),
+            (Dimension::Countries, "Countries", "Country"),
+            (Dimension::Devices, "Devices", "Device"),
         ],
     };
     let mut highlights = String::new();
@@ -594,9 +605,16 @@ pub async fn overview(
     let geo = if site.is_demo {
         "Sample countries for demonstration"
     } else if s.geoip_service().available() {
-        "Local country lookup enabled"
+        ""
     } else {
-        "GeoIP not configured · countries appear as Unknown"
+        "No country database yet, so countries appear as Unknown"
+    };
+    // Both free country databases ask for this wherever their results show.
+    let geo = match crate::integrations::country_credit(&s) {
+        Some((label, link)) if !site.is_demo => {
+            format!(r#"<a href="{link}" rel="noopener">{label}</a>"#)
+        }
+        _ => geo.to_owned(),
     };
     let report_class = if view == "events" {
         " events-report"
@@ -604,7 +622,7 @@ pub async fn overview(
         ""
     };
     let body = format!(
-        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> Analytics</div><span class="status"><span class="tiny-dot"></span> {verified}</span></header><div class="page{report_class}"><div class="page-heading"><div><span class="eyebrow">A LITTLE INSIGHT. A LOT OF POSSIBILITY.</span><h1>{title}</h1><p>A thoughtful look at the people discovering {}.</p></div><a class="btn outlined" href="/dashboard?site={id}&days={days}&view={view}">↻ Refresh</a></div>{banner}<div class="toolbar"><form method="get" action="/dashboard"><input type="hidden" name="view" value="{view}"><label class="sr-only" for="website">Website</label><select id="website" name="site">{options}</select><label class="sr-only" for="period">Time period</label><select id="period" name="days">{ranges}</select><button class="btn small">Apply</button></form><span class="muted">UTC · {} – {}</span></div>{metrics}{chart}<div class="panel-grid">{panels}</div>{goals}{event_context}<footer class="page-footer"><span><span class="tiny-dot"></span> Real data. A little more understanding.</span><span>{geo}</span></footer></div>"#,
+        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> Analytics</div><span class="status">{verified}</span></header><div class="page{report_class}"><div class="page-heading"><div><h1>{title}</h1><p>{}</p></div><a class="btn outlined" href="/dashboard?site={id}&days={days}&view={view}">↻ Refresh</a></div>{banner}<div class="toolbar"><form method="get" action="/dashboard"><input type="hidden" name="view" value="{view}"><label class="sr-only" for="website">Website</label><select id="website" name="site">{options}</select><label class="sr-only" for="period">Time period</label><select id="period" name="days">{ranges}</select><button class="btn small">Apply</button></form><span class="muted">UTC · {} – {}</span></div>{metrics}{chart}<div class="panel-grid">{panels}</div>{goals}{event_context}<footer class="page-footer"><span>Counted from the events this site sent.</span><span>{geo}</span></footer></div>"#,
         esc(&site.name),
         (Utc::now().date_naive() - Duration::days(days as i64 - 1)).format("%d %b"),
         Utc::now().format("%d %b %Y")
@@ -663,7 +681,7 @@ fn traffic_chart(rows: &[Breakdown], days: u32, start: u32) -> String {
     };
     let last_x = if days == 1 { 60 } else { 980 };
     format!(
-        r#"<section class="panel traffic"><div class="panel-heading"><div><h2>The rhythm of your traffic</h2><p>Page views over time</p></div><span class="legend"><span></span> Page views</span></div><div class="chart-wrap"><svg class="traffic-chart" viewBox="0 0 1020 250" role="img" aria-label="Daily page views chart; accessible values in table below"><defs><linearGradient id="traffic-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".18"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><g class="chart-grid"><path d="M60 44H980M60 97H980M60 151H980M60 204H980"/></g><g class="chart-labels"><text x="12" y="49">{max}</text><text x="12" y="209">0</text><text x="60" y="238">{}</text><text x="980" y="238" text-anchor="end">{}</text></g><path class="chart-fill" d="{path}L{last_x} 204 L60 204 Z"/><path class="chart-line" d="{path}"/><g class="chart-dots">{dots}</g></svg>{empty}</div><details class="chart-values"><summary>View daily values</summary><table><thead><tr><th>Date (UTC)</th><th>Page views</th></tr></thead><tbody>{table}</tbody></table></details></section>"#,
+        r#"<section class="panel traffic"><div class="panel-heading"><div><h2>Traffic</h2><p>Page views over time</p></div><span class="legend"><span></span> Page views</span></div><div class="chart-wrap"><svg class="traffic-chart" viewBox="0 0 1020 250" role="img" aria-label="Daily page views chart; accessible values in table below"><defs><linearGradient id="traffic-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".18"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><g class="chart-grid"><path d="M60 44H980M60 97H980M60 151H980M60 204H980"/></g><g class="chart-labels"><text x="12" y="49">{max}</text><text x="12" y="209">0</text><text x="60" y="238">{}</text><text x="980" y="238" text-anchor="end">{}</text></g><path class="chart-fill" d="{path}L{last_x} 204 L60 204 Z"/><path class="chart-line" d="{path}"/><g class="chart-dots">{dots}</g></svg>{empty}</div><details class="chart-values"><summary>View daily values</summary><table><thead><tr><th>Date (UTC)</th><th>Page views</th></tr></thead><tbody>{table}</tbody></table></details></section>"#,
         first.format("%d %b"),
         (first + Duration::days(days as i64 - 1)).format("%d %b")
     )
@@ -732,7 +750,7 @@ pub async fn websites(State(s): State<AppState>, h: HeaderMap) -> AppResult<Resp
         }
     }
     let empty = if sites.is_empty() {
-        r#"<div class="welcome"><span class="welcome-icon">↗</span><h2>A home for your next insight.</h2><p>Add your first website. A small script connects your site<br>to a clearer understanding of your audience.</p></div>"#
+        r#"<div class="welcome"><span class="welcome-icon">↗</span><h2>No websites yet</h2><p>Add your first website, then put a small script on it.</p></div>"#
     } else {
         ""
     };
@@ -740,12 +758,12 @@ pub async fn websites(State(s): State<AppState>, h: HeaderMap) -> AppResult<Resp
         String::new()
     } else {
         format!(
-            r#"<section class="panel setup-panel"><div><span class="eyebrow">LET'S GET CONNECTED</span><h2>Add a website</h2><p>Works with any website. Built to fit your own infrastructure.</p></div><form method="post" action="/websites" class="stack"><label>Workspace<select name="organization_id">{opts}</select></label><label>Website name<input name="name" maxlength="100" required placeholder="My publication"></label><label>Website origin<input name="origin" type="url" required maxlength="255" placeholder="https://your-website.com"></label><button class="btn primary">Add website {}</button></form></section>"#,
+            r#"<section class="panel setup-panel"><div><h2>Add a website</h2><p>Works with any website you can add a script to.</p></div><form method="post" action="/websites" class="stack"><label>Workspace<select name="organization_id">{opts}</select></label><label>Website name<input name="name" maxlength="100" required placeholder="My publication"></label><label>Website origin<input name="origin" type="url" required maxlength="255" placeholder="https://your-website.com"></label><button class="btn primary">Add website {}</button></form></section>"#,
             icon("arrow")
         )
     };
     let body = format!(
-        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> Websites</div><span class="status">A simple connection. A clearer picture.</span></header><div class="page"><div class="page-heading"><div><span class="eyebrow">GREAT THINGS START WITH A CONNECTION</span><h1>Your websites.</h1><p>One thoughtful view of everything you publish.</p></div></div>{empty}{cards}{form}<footer class="page-footer"><span>No analytics data is fabricated. Your first visit starts your dashboard.</span></footer></div>"#
+        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> Websites</div></header><div class="page"><div class="page-heading"><div><h1>Websites</h1><p>The websites of your workspaces and how to connect them.</p></div></div>{empty}{cards}{form}<footer class="page-footer"><span>No analytics data is fabricated. Your first visit starts your dashboard.</span></footer></div>"#
     );
     Ok(shell(&h, &user.email, "sites", sites.first().map(|s| s.id), body).into_response())
 }
@@ -790,7 +808,7 @@ fn website_card(s: &Website, public: &str, local: bool) -> String {
         s.collection_id
     );
     format!(
-        r#"<section class="panel website-card"><div class="panel-heading"><div><h2>{}</h2><p>{}</p></div>{status}<a class="btn outlined small" href="/dashboard?site={}">Open analytics →</a></div>{verify}<div class="setup-step"><span class="step-number">{}</span><div><h3>Give your website a little insight</h3><p>Add this script to your site's HTML. After your visitor consents, call <code>vuuutClick.consent(true)</code>.</p><pre><code>{}</code></pre>{test_link}<p class="muted">Session-only identity by default. Add <code>data-identity="persistent"</code> only after consent to support returning-browser reports. Add <code>data-engagement="true"</code> to opt into visible-time and scroll measurement; these additional events count toward usage. DNT and Global Privacy Control are respected. Choose anonymous collection with <code>data-consent="anonymous"</code> only after reviewing your consent requirements.</p></div></div></section>"#,
+        r#"<section class="panel website-card"><div class="panel-heading"><div><h2>{}</h2><p>{}</p></div>{status}<a class="btn outlined small" href="/dashboard?site={}">Open analytics →</a></div>{verify}<div class="setup-step"><span class="step-number">{}</span><div><h3>Add the script</h3><p>Add this script to your site's HTML. After your visitor consents, call <code>vuuutClick.consent(true)</code>.</p><pre><code>{}</code></pre>{test_link}<p class="muted">Session-only identity by default. Add <code>data-identity="persistent"</code> only after consent to support returning-browser reports. Add <code>data-engagement="true"</code> to opt into visible-time and scroll measurement; these additional events count toward usage. DNT and Global Privacy Control are respected. Choose anonymous collection with <code>data-consent="anonymous"</code> only after reviewing your consent requirements.</p></div></div></section>"#,
         esc(&s.name),
         esc(&s.origin),
         s.id,
@@ -910,7 +928,7 @@ pub async fn playground_page(
     if page != "about" {
         return Err(ApiError::not_found());
     }
-    playground_view(&s, &h, &token, "About this little corner").await
+    playground_view(&s, &h, &token, "About this page").await
 }
 async fn playground_view(
     s: &AppState,
@@ -933,7 +951,7 @@ async fn playground_view(
         "Tracker test page",
         h,
         &format!(
-            r#"<main id="main" class="page"><span class="eyebrow">VUUUT CLICK · LOCAL TRACKER TEST</span><h1>{}</h1><p>This development page sends a real page view to {} using the same browser tracker you install on your website.</p><p>Wait a few seconds, then open your analytics to see the visit. The country is Unknown for local addresses.</p><p><a class="btn primary" href="/playground/{}/about">Visit another page →</a> <a class="btn outlined" href="/dashboard?site={}">View your analytics</a></p><script defer src="/tracker.js" data-website="{}" data-consent="anonymous"></script></main>"#,
+            r#"<main id="main" class="page"><h1>{}</h1><p>This development page sends a real page view to {} using the same browser tracker you install on your website.</p><p>Wait a few seconds, then open your analytics to see the visit. The country is Unknown for local addresses.</p><p><a class="btn primary" href="/playground/{}/about">Visit another page →</a> <a class="btn outlined" href="/dashboard?site={}">View your analytics</a></p><script defer src="/tracker.js" data-website="{}" data-consent="anonymous"></script></main>"#,
             esc(title),
             esc(&site.name),
             esc(token),

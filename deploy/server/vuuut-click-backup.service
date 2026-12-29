@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly copy of Vuuut Click on this machine
+After=postgresql.service vuuut-click-events.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/vuuut-click/bin/backup.sh
+Nice=10
+IOSchedulingClass=idle

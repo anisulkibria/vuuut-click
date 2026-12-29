@@ -21,6 +21,10 @@ use std::{
 use uuid::Uuid;
 
 type Values = HashMap<String, String>;
+/// Country files this service downloads for itself, in its data directory.
+const LICENSED: &str = "GeoLite2-Country.mmdb";
+const FREE: &str = "dbip-country-lite.mmdb";
+const COUNTRY_LIMIT: usize = 64 * 1024 * 1024;
 #[derive(Default)]
 struct Live {
     billing: Option<Arc<billing::Service>>,
@@ -34,7 +38,8 @@ pub struct Connections {
     gate: tokio::sync::Mutex<()>,
     versions: std::sync::Mutex<Vec<(String, i64)>>,
     data: PathBuf,
-    geo_stamp: std::sync::Mutex<Option<std::time::SystemTime>>,
+    /// The country file in use, and when it was last written.
+    country: std::sync::Mutex<Option<(PathBuf, std::time::SystemTime)>>,
 }
 impl Connections {
     pub fn memory() -> Self {
@@ -50,7 +55,7 @@ impl Connections {
             gate: tokio::sync::Mutex::new(()),
             versions: std::sync::Mutex::new(Vec::new()),
             data,
-            geo_stamp: std::sync::Mutex::new(None),
+            country: std::sync::Mutex::new(None),
         }
     }
     pub fn open() -> anyhow::Result<Self> {
@@ -177,18 +182,8 @@ impl Connections {
             .iter()
             .map(|(id, v, _)| (id.clone(), *v))
             .collect::<Vec<_>>();
+        self.reload_country(s, versions.iter().any(|(id, _)| id == "maxmind"))?;
         if *self.versions.lock().expect("versions lock") == versions {
-            if versions.iter().any(|(id, _)| id == "maxmind") {
-                let stamp = self
-                    .geo_path(s)
-                    .and_then(|p| std::fs::metadata(p).ok())
-                    .and_then(|m| m.modified().ok());
-                if *self.geo_stamp.lock().expect("geo stamp") != stamp {
-                    let reader = GeoIp::open(self.geo_path(s).as_deref())?;
-                    self.live.write().expect("connections lock").geoip = Some(Arc::new(reader));
-                    *self.geo_stamp.lock().expect("geo stamp") = stamp;
-                }
-            }
             return Ok(());
         }
         let mut live = Live::default();
@@ -202,24 +197,73 @@ impl Connections {
                     )?))
                 }
                 "stripe" => live.billing = Some(Arc::new(billing::Service::from_config(&values)?)),
-                "maxmind" => {
-                    let path = self.geo_path(s);
-                    live.geoip = Some(Arc::new(GeoIp::open(path.as_deref())?));
-                }
                 _ => {}
             }
         }
-        *self.live.write().expect("connections lock") = live;
+        {
+            let mut held = self.live.write().expect("connections lock");
+            live.geoip = held.geoip.take();
+            *held = live;
+        }
         *self.versions.lock().expect("versions lock") = versions;
         Ok(())
     }
-    fn geo_path(&self, s: &AppState) -> Option<PathBuf> {
-        let managed = self.data.join("GeoLite2-Country.mmdb");
-        if managed.exists() {
-            Some(managed)
-        } else {
-            s.config.geoip_path.clone()
+    /// The country file to use: the licensed one while its credentials are
+    /// saved, then the free one if it was asked for, then the operator's own.
+    fn country_file(&self, s: &AppState, licensed: bool) -> Option<PathBuf> {
+        [licensed.then_some(LICENSED), Some(FREE)]
+            .into_iter()
+            .flatten()
+            .map(|name| self.data.join(name))
+            .find(|path| path.is_file())
+            .or_else(|| s.config.geoip_path.clone())
+    }
+    /// Pick up a file that was replaced, by us, by another process sharing
+    /// this directory or by the operator, without a restart.
+    fn reload_country(&self, s: &AppState, licensed: bool) -> anyhow::Result<()> {
+        let found = self.country_file(s, licensed).and_then(|path| {
+            let written = std::fs::metadata(&path).ok()?.modified().ok()?;
+            Some((path, written))
+        });
+        let mut held = self.country.lock().expect("country lock");
+        if *held != found {
+            let reader = match &found {
+                Some((path, _)) => Some(Arc::new(GeoIp::open(Some(path))?)),
+                None => None,
+            };
+            self.live.write().expect("connections lock").geoip = reader;
+            *held = found;
         }
+        Ok(())
+    }
+    /// Validate a downloaded database and put it in place of the last one.
+    /// The old file stays until the new one has been read successfully.
+    fn save_country(&self, name: &str, kind: &str, bytes: &[u8]) -> anyhow::Result<()> {
+        use std::io::Write;
+        private_dir(&self.data)?;
+        let temp = self.data.join(format!("{}.mmdb", Uuid::new_v4()));
+        let result = (|| -> anyhow::Result<()> {
+            let mut options = std::fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            let mut file = options.open(&temp)?;
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            anyhow::ensure!(
+                GeoIp::open(Some(&temp))?.database_type() == Some(kind),
+                "Unexpected database type"
+            );
+            std::fs::rename(&temp, self.data.join(name))?;
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(&temp);
+        }
+        result
     }
     /// Capture telemetry overrides before initializing its process-wide exporter.
     pub async fn telemetry_values(&self, s: &AppState) -> AppResult<Values> {
@@ -339,12 +383,12 @@ pub async fn page(
         }
         Err(e) => return Err(e),
     };
-    let mut body=String::from("<header class=\"topbar\"><div class=\"breadcrumb\">Your platform / Connections</div></header><div class=\"page owner-console\"><div class=\"page-heading\"><div><h1>Connect your services.</h1><p>Manage analytics enrichment, email, payments, monitoring and managed hosting.</p></div></div>");
+    let mut body=String::from("<header class=\"topbar\"><div class=\"breadcrumb\">Your platform / Connections</div></header><div class=\"page owner-console\"><div class=\"page-heading\"><div><h1>Connections</h1><p>Countries, email, payments, monitoring and managed hosting.</p></div></div>");
     if let Some(message) = q.message {
         body.push_str(&format!("<p role=\"status\">{}</p>", esc(&message)));
     }
     for (service,title,detail) in [
-        ("maxmind","MaxMind countries","Save your GeoLite2 credentials, then download the licensed Country database. New events use it immediately; previous Unknown locations remain unchanged. Updates run daily."),
+        ("maxmind","Countries","Visitors are matched to a country on this server; their addresses are never stored or sent anywhere. The free DB-IP file needs no account. If you have a MaxMind account you can save its credentials and use GeoLite2 instead. Either file is kept up to date, and events already recorded keep the country they have."),
         ("smtp","Email delivery","Configure TLS email for invitations, verification and recovery. In development only the selected delivery inbox can receive mail."),
         ("stripe","Stripe billing","Use keys and recurring prices from the same Stripe account and mode. Register the webhook URL below in Stripe. Saving validates configuration; Test verifies the account, prices and portal."),
         ("telemetry","OpenTelemetry","Send traces to your OTLP collector. Exporter changes take effect after restarting the application and worker processes."),
@@ -357,21 +401,27 @@ pub async fn page(
             body.push_str(&format!("<label>{}<input name=\"{}\" type=\"{}\" value=\"{}\" maxlength=\"8192\" autocomplete=\"off\" placeholder=\"{}\"></label>",field.label,field.key,if field.secret {"password"}else{"text"},if field.secret{String::new()}else{esc(values.get(field.key).map(String::as_str).unwrap_or(""))},if exists&&field.secret{"Saved · leave blank to keep"}else{""}));
         }
         body.push_str("<button class=\"btn primary\" name=\"action\" value=\"save\">Save connection</button>");
-        if service=="maxmind" {body.push_str("<button class=\"btn outlined\" name=\"action\" value=\"download\">Download / update database</button>");}
+        if service=="maxmind" {body.push_str("<button class=\"btn outlined\" name=\"action\" value=\"download\">Download from MaxMind</button><button class=\"btn outlined\" name=\"action\" value=\"free\">Use the free DB-IP file</button>");}
         if matches!(service,"smtp"|"stripe") {body.push_str("<button class=\"btn outlined\" name=\"action\" value=\"test\">Test connection</button>");}
         body.push_str("<button class=\"btn outlined\" name=\"action\" value=\"reset\">Restore environment settings</button></form></section>");
     }
     body.push_str(&format!("<section class=\"panel\"><h2>Stripe webhook</h2><p>Endpoint: <code>{}/v1/billing/webhooks/stripe</code>. Subscribe to checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid and invoice.payment_failed.</p></section>",esc(&s.config.public_url)));
-    body.push_str("<section class=\"panel settings-panel\"><h2>Vuuut Pro automatic analytics</h2><p>Register your hosting platform once. Every active tenant on its delegated domain connects automatically, including existing tenants. Custom domains require ownership verification.</p><form method=\"post\" action=\"/owner/connections\" class=\"settings-form\"><input type=\"hidden\" name=\"service\" value=\"hosting\"><button type=\"button\" class=\"btn outlined\" data-generate-platform>Generate private credential</button><button type=\"button\" class=\"btn outlined\" data-copy-platform>Copy Vuuut Pro configuration</button><span role=\"status\" data-platform-notice></span><label>Platform ID<input name=\"platform_id\" required maxlength=\"100\"></label><label>Hosting domain suffix<input name=\"domain_suffix\" placeholder=\"sites.example.com\" required></label><label>Platform credential (32–256 characters)<input type=\"password\" name=\"platform_key\" required minlength=\"32\" maxlength=\"256\" autocomplete=\"new-password\"></label><p>Generate a credential and copy the Vuuut Pro configuration before registering. Paste it into the private hosting configuration once. Re-registering rotates platform access; restart hosting to reconcile tenant credentials.</p><button class=\"btn primary\" name=\"action\" value=\"platform\">Register / rotate platform</button></form>");
-    let platforms: Vec<(String, String, bool)> =
-        sqlx::query_as("SELECT id,domain_suffix,active FROM native_platforms ORDER BY id")
-            .fetch_all(&s.store.pg)
-            .await?;
-    for (id, suffix, active) in platforms {
+    body.push_str("<section class=\"panel settings-panel\"><h2>Hosting platforms</h2><p>Register your hosting platform once. Every running site on its delegated domain connects by itself, including the ones that exist already.</p><form method=\"post\" action=\"/owner/connections\" class=\"settings-form\"><input type=\"hidden\" name=\"service\" value=\"hosting\"><button type=\"button\" class=\"btn outlined\" data-generate-platform>Generate private credential</button><button type=\"button\" class=\"btn outlined\" data-copy-platform>Copy Vuuut Pro configuration</button><span role=\"status\" data-platform-notice></span><label>Platform ID<input name=\"platform_id\" required maxlength=\"100\"></label><label>Hosting domain suffix<input name=\"domain_suffix\" placeholder=\"sites.example.com\" required></label><label>Platform credential (32–256 characters)<input type=\"password\" name=\"platform_key\" required minlength=\"32\" maxlength=\"256\" autocomplete=\"new-password\"></label><label class=\"check\"><input type=\"checkbox\" name=\"trusts_domains\" value=\"1\"> This platform proves ownership of custom domains itself</label><p>Leave the box empty unless you run the platform: with it ticked, the platform may connect any domain. Otherwise each custom domain needs its own DNS record here.</p><p>Generate a credential and copy the Vuuut Pro configuration before registering. Paste it into the private hosting configuration once. Re-registering rotates platform access; restart hosting to reconcile tenant credentials.</p><button class=\"btn primary\" name=\"action\" value=\"platform\">Register / rotate platform</button></form>");
+    let platforms: Vec<(String, String, bool, bool)> = sqlx::query_as(
+        "SELECT id,domain_suffix,trusts_domains,active FROM native_platforms ORDER BY id",
+    )
+    .fetch_all(&s.store.pg)
+    .await?;
+    for (id, suffix, vouches, active) in platforms {
         body.push_str(&format!(
-            "<p>{} · {} · {}</p>",
+            "<p>{} · {} · {} · {}</p>",
             esc(&id),
             esc(&suffix),
+            if vouches {
+                "Proves custom domains itself"
+            } else {
+                "Custom domains checked here"
+            },
             if active { "Active" } else { "Disabled" }
         ));
     }
@@ -421,6 +471,9 @@ pub async fn action(
                     .bind(service)
                     .execute(&mut *tx)
                     .await?;
+                if service == "maxmind" {
+                    let _ = std::fs::remove_file(s.integrations.data.join(FREE));
+                }
             } else {
                 for field in fields(service) {
                     if let Some(value) = form.get(field.key).filter(|v| !v.is_empty()) {
@@ -460,7 +513,16 @@ pub async fn action(
         }
         "download" if service == "maxmind" => {
             update_geoip(&s).await?;
-            "MaxMind database validated and activated for new events."
+            "MaxMind database checked and in use for new events."
+        }
+        "free" if service == "maxmind" => {
+            if !s.integrations.saved(&s, "maxmind").await?.is_empty() {
+                return Err(ApiError::bad(
+                    "MaxMind credentials are saved. Restore the environment settings first, then choose the free file",
+                ));
+            }
+            update_free_countries(&s).await?;
+            "DB-IP country file checked and in use for new events."
         }
         "test" if service == "smtp" => {
             // SMTP protocol test only: do not send unsolicited mail from settings.
@@ -548,31 +610,15 @@ async fn register_platform(s: &AppState, actor: Uuid, form: &Values) -> AppResul
     let id = get("platform_id");
     let suffix = get("domain_suffix").trim().to_ascii_lowercase();
     let token = get("platform_key");
-    if id.is_empty()
-        || id.len() > 100
-        || !id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-        || !(32..=256).contains(&token.len())
-        || token.bytes().any(|b| b.is_ascii_control())
-        || suffix.len() > 253
-        || !suffix.contains('.')
-        || suffix.split('.').any(|label| {
-            label.is_empty()
-                || label.len() > 63
-                || label.starts_with('-')
-                || label.ends_with('-')
-                || !label
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        })
-    {
-        return Err(ApiError::bad("Use a platform ID, exact hosting domain suffix and 32–256 character private credential"));
-    }
     let mut tx = s.store.pg.begin().await?;
-    sqlx::query("INSERT INTO native_platforms(id,token_hash,domain_suffix) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET token_hash=EXCLUDED.token_hash,domain_suffix=EXCLUDED.domain_suffix,active=true").bind(id).bind(click_core::digest(token)).bind(suffix).execute(&mut *tx).await?;
-    sqlx::query("UPDATE api_keys SET revoked_at=now() WHERE website_id IN (SELECT website_id FROM integration_mappings WHERE platform_id=$1) AND revoked_at IS NULL").bind(id).execute(&mut *tx).await?;
-    sqlx::query("DELETE FROM native_sessions WHERE website_id IN (SELECT website_id FROM integration_mappings WHERE platform_id=$1)").bind(id).execute(&mut *tx).await?;
+    crate::native::register_platform(
+        &mut tx,
+        id,
+        &suffix,
+        token,
+        form.contains_key("trusts_domains"),
+    )
+    .await?;
     sqlx::query(
         "INSERT INTO platform_audit(actor_id,action) VALUES($1,'connection.hosting.register')",
     )
@@ -606,7 +652,7 @@ pub async fn update_geoip(s: &AppState) -> AppResult<()> {
         }))
         .build()
         .map_err(|_| ApiError::bad("Could not initialize MaxMind download"))?;
-    let mut response = client
+    let response = client
         .get("https://download.maxmind.com/geoip/databases/GeoLite2-Country/download?suffix=tar.gz")
         .basic_auth(
             &values["MAXMIND_ACCOUNT_ID"],
@@ -620,74 +666,124 @@ pub async fn update_geoip(s: &AppState) -> AppResult<()> {
             "MaxMind refused the download; check license and database access",
         ));
     }
-    const LIMIT: usize = 64 * 1024 * 1024;
-    if response.content_length().is_some_and(|n| n > LIMIT as u64) {
-        return Err(ApiError::bad("MaxMind archive exceeds download limit"));
-    }
-    let mut archive = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| ApiError::bad("MaxMind download interrupted"))?
-    {
-        if archive.len() + chunk.len() > LIMIT {
-            return Err(ApiError::bad("MaxMind archive exceeds download limit"));
-        }
-        archive.extend_from_slice(&chunk);
-    }
-    let data = s.integrations.data.clone();
-    let path = tokio::task::spawn_blocking(move || -> anyhow::Result<PathBuf> {
-        use std::io::{Read, Write};
+    let archive = body_within(response).await?;
+    let bytes = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<u8>> {
+        use std::io::Read;
         let decoder = flate2::read::GzDecoder::new(archive.as_slice());
-        let mut tar = tar::Archive::new(decoder.take((LIMIT * 2) as u64));
-        let mut mmdb = None;
+        let mut tar = tar::Archive::new(decoder.take((COUNTRY_LIMIT * 2) as u64));
         for entry in tar.entries()? {
             let mut entry = entry?;
             if entry.header().entry_type().is_file()
-                && entry.path()?.file_name() == Some(std::ffi::OsStr::new("GeoLite2-Country.mmdb"))
+                && entry.path()?.file_name() == Some(std::ffi::OsStr::new(LICENSED))
             {
-                anyhow::ensure!(entry.size() <= LIMIT as u64, "GeoIP database too large");
+                anyhow::ensure!(
+                    entry.size() <= COUNTRY_LIMIT as u64,
+                    "GeoIP database too large"
+                );
                 let mut bytes = Vec::new();
                 entry.read_to_end(&mut bytes)?;
-                mmdb = Some(bytes);
-                break;
+                return Ok(bytes);
             }
         }
-        let bytes = mmdb.ok_or_else(|| anyhow::anyhow!("Country database absent"))?;
-        private_dir(&data)?;
-        let temp = data.join(format!("{}.mmdb", Uuid::new_v4()));
-        let result = (|| -> anyhow::Result<PathBuf> {
-            let mut options = std::fs::OpenOptions::new();
-            options.write(true).create_new(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                options.mode(0o600);
-            }
-            let mut file = options.open(&temp)?;
-            file.write_all(&bytes)?;
-            file.sync_all()?;
-            let reader = GeoIp::open(Some(&temp))?;
-            anyhow::ensure!(
-                reader.database_type() == Some("GeoLite2-Country"),
-                "Unexpected database type"
-            );
-            let path = data.join("GeoLite2-Country.mmdb");
-            std::fs::rename(&temp, &path)?;
-            Ok(path)
-        })();
-        if result.is_err() {
-            let _ = std::fs::remove_file(&temp);
-        }
-        result
+        anyhow::bail!("Country database absent")
     })
     .await
-    .map_err(|_| ApiError::bad("MaxMind database validation failed"))?
-    .map_err(|_| ApiError::bad("Could not validate or save MaxMind Country database"))?;
-    let reader = GeoIp::open(Some(&path))
-        .map_err(|_| ApiError::bad("Could not activate MaxMind database"))?;
-    s.integrations.live.write().expect("connections lock").geoip = Some(Arc::new(reader));
-    Ok(())
+    .map_err(ApiError::internal)?
+    .map_err(|_| ApiError::bad("The MaxMind archive holds no usable Country database"))?;
+    activate(s, LICENSED, "GeoLite2-Country", bytes, true).await
+}
+async fn activate(
+    s: &AppState,
+    name: &'static str,
+    kind: &'static str,
+    bytes: Vec<u8>,
+    licensed: bool,
+) -> AppResult<()> {
+    let connections = s.integrations.clone();
+    tokio::task::spawn_blocking(move || connections.save_country(name, kind, &bytes))
+        .await
+        .map_err(ApiError::internal)?
+        .map_err(|_| ApiError::bad("Could not check or save the country database"))?;
+    s.integrations
+        .reload_country(s, licensed)
+        .map_err(|_| ApiError::bad("Could not start using the country database"))
+}
+async fn body_within(mut response: reqwest::Response) -> AppResult<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|n| n > COUNTRY_LIMIT as u64)
+    {
+        return Err(ApiError::bad("The country file exceeds the download limit"));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| ApiError::bad("The country file download was interrupted"))?
+    {
+        if body.len() + chunk.len() > COUNTRY_LIMIT {
+            return Err(ApiError::bad("The country file exceeds the download limit"));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+/// DB-IP publishes a country file every month that anyone may use without an
+/// account, as long as pages showing its results link back to it.
+pub async fn update_free_countries(s: &AppState) -> AppResult<()> {
+    let _guard = s.integrations.gate.lock().await;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(ApiError::internal)?;
+    let today = chrono::Utc::now().date_naive();
+    // This month's file can be a day or two late.
+    for month in [today, today - chrono::Months::new(1)] {
+        let response = client
+            .get(format!(
+                "https://download.db-ip.com/free/dbip-country-lite-{}.mmdb.gz",
+                month.format("%Y-%m")
+            ))
+            .send()
+            .await
+            .map_err(|_| ApiError::bad("DB-IP is unavailable; try again later"))?;
+        if response.status() == StatusCode::NOT_FOUND {
+            continue;
+        }
+        if !response.status().is_success() {
+            return Err(ApiError::bad("DB-IP refused the download; try again later"));
+        }
+        let packed = body_within(response).await?;
+        let bytes = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<u8>> {
+            use std::io::Read;
+            let mut bytes = Vec::new();
+            flate2::read::GzDecoder::new(packed.as_slice())
+                .take(COUNTRY_LIMIT as u64)
+                .read_to_end(&mut bytes)?;
+            Ok(bytes)
+        })
+        .await
+        .map_err(ApiError::internal)?
+        .map_err(|_| ApiError::bad("The DB-IP file could not be read"))?;
+        return activate(s, FREE, "DBIP-Country-Lite", bytes, false).await;
+    }
+    Err(ApiError::bad("DB-IP has not published a country file yet"))
+}
+/// The credit a country database asks for wherever its results are shown.
+pub fn country_credit(s: &AppState) -> Option<(&'static str, &'static str)> {
+    let service = s.geoip_service();
+    let kind = service.database_type()?;
+    if kind.starts_with("DBIP") {
+        Some(("IP Geolocation by DB-IP", "https://db-ip.com"))
+    } else if kind.starts_with("GeoLite2") {
+        Some((
+            "Includes GeoLite2 data created by MaxMind",
+            "https://www.maxmind.com",
+        ))
+    } else {
+        None
+    }
 }
 /// All serving and worker processes reload saved service revisions. GeoIP data
 /// is refreshed daily by one cluster-wide lease, retaining the last good file.
@@ -701,42 +797,63 @@ pub async fn worker(s: AppState, mut stop: tokio::sync::watch::Receiver<bool>) {
             tracing::warn!("Saved service configuration could not be refreshed");
         }
         if tick.is_multiple_of(720) {
-            let configured: bool = sqlx::query_scalar(
-                "SELECT EXISTS(SELECT 1 FROM platform_connections WHERE service='maxmind')",
-            )
-            .fetch_one(&s.store.pg)
-            .await
-            .unwrap_or(false);
-            if configured {
-                if let Ok(mut connection) = s.store.pg.acquire().await {
-                    let lease: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock(72424016)")
-                        .fetch_one(&mut *connection)
-                        .await
-                        .unwrap_or(false);
-                    if lease {
-                        let fresh = s
-                            .integrations
-                            .geo_path(&s)
-                            .and_then(|p| std::fs::metadata(p).ok())
-                            .and_then(|m| m.modified().ok())
-                            .and_then(|t| t.elapsed().ok())
-                            .is_some_and(|age| age.as_secs() < 86400);
-                        if !fresh {
-                            let started = chrono::Utc::now();
-                            let ok = update_geoip(&s).await.is_ok();
-                            let _ =
-                                crate::commercial::record(&s.store, "maxmind", started, ok).await;
-                        }
-                        let _ = sqlx::query("SELECT pg_advisory_unlock(72424016)")
-                            .execute(&mut *connection)
-                            .await;
-                    }
-                }
-            }
+            keep_countries_current(&s).await;
         }
         tick += 1;
         tokio::select! {_=stop.changed()=>{},_=tokio::time::sleep(std::time::Duration::from_secs(5))=>{}}
     }
+}
+
+/// Once an hour: is the country file one we fetch, and is it getting old?
+/// GeoLite2 changes twice a week, DB-IP's free file once a month.
+async fn keep_countries_current(s: &AppState) {
+    let licensed: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM platform_connections WHERE service='maxmind')",
+    )
+    .fetch_one(&s.store.pg)
+    .await
+    .unwrap_or(false);
+    let (file, days) = if licensed {
+        (s.integrations.data.join(LICENSED), 1)
+    } else {
+        (s.integrations.data.join(FREE), 7)
+    };
+    if !licensed && !s.config.free_countries && !file.is_file() {
+        return;
+    }
+    let Ok(mut connection) = s.store.pg.acquire().await else {
+        return;
+    };
+    let lease: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock(72424016)")
+        .fetch_one(&mut *connection)
+        .await
+        .unwrap_or(false);
+    if !lease {
+        return;
+    }
+    let fresh = std::fs::metadata(&file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age.as_secs() < days * 86400);
+    if !fresh {
+        let started = chrono::Utc::now();
+        let result = if licensed {
+            update_geoip(s).await
+        } else {
+            update_free_countries(s).await
+        };
+        if let Err(error) = &result {
+            tracing::warn!(
+                reason = error.message,
+                "Country file could not be updated; keeping the last one"
+            );
+        }
+        let _ = crate::commercial::record(&s.store, "countries", started, result.is_ok()).await;
+    }
+    let _ = sqlx::query("SELECT pg_advisory_unlock(72424016)")
+        .execute(&mut *connection)
+        .await;
 }
 
 pub async fn script() -> Response {

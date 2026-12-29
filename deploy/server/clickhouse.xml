@@ -1,0 +1,63 @@
+<!-- A ClickHouse for one small service on a shared machine: loopback only, no
+     logs kept in tables, and a ceiling on memory well below the machine's. -->
+<clickhouse>
+  <logger><level>warning</level><console>1</console></logger>
+  <listen_host>127.0.0.1</listen_host>
+  <http_port>8123</http_port>
+  <tcp_port>9009</tcp_port>
+  <path>/var/lib/vuuut-click-events/data/</path>
+  <tmp_path>/var/lib/vuuut-click-events/tmp/</tmp_path>
+  <user_files_path>/var/lib/vuuut-click-events/files/</user_files_path>
+  <format_schema_path>/var/lib/vuuut-click-events/schemas/</format_schema_path>
+  <timezone>UTC</timezone>
+
+  <max_server_memory_usage>1610612736</max_server_memory_usage>
+  <max_concurrent_queries>40</max_concurrent_queries>
+  <max_connections>100</max_connections>
+  <mark_cache_size>67108864</mark_cache_size>
+  <index_mark_cache_size>16777216</index_mark_cache_size>
+  <compiled_expression_cache_size>16777216</compiled_expression_cache_size>
+  <background_pool_size>2</background_pool_size>
+  <background_schedule_pool_size>8</background_schedule_pool_size>
+  <background_common_pool_size>2</background_common_pool_size>
+  <background_fetches_pool_size>1</background_fetches_pool_size>
+  <background_move_pool_size>1</background_move_pool_size>
+  <merge_tree>
+    <number_of_free_entries_in_pool_to_execute_mutation>1</number_of_free_entries_in_pool_to_execute_mutation>
+    <number_of_free_entries_in_pool_to_lower_max_size_of_merge>1</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+    <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>1</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+  </merge_tree>
+
+  <storage_configuration>
+    <disks><backups><type>local</type><path>/var/lib/vuuut-click-events/backups/</path></backups></disks>
+  </storage_configuration>
+  <backups><allowed_disk>backups</allowed_disk></backups>
+
+  <user_directories><users_xml><path>/etc/vuuut-click/events.xml</path></users_xml></user_directories>
+  <profiles>
+    <default>
+      <max_threads>2</max_threads>
+      <max_final_threads>2</max_final_threads>
+      <max_block_size>8192</max_block_size>
+      <preferred_block_size_bytes>262144</preferred_block_size_bytes>
+      <max_read_buffer_size>262144</max_read_buffer_size>
+      <max_memory_usage>805306368</max_memory_usage>
+      <max_bytes_before_external_group_by>134217728</max_bytes_before_external_group_by>
+      <max_bytes_before_external_sort>67108864</max_bytes_before_external_sort>
+      <log_queries>0</log_queries>
+    </default>
+  </profiles>
+  <quotas><default/></quotas>
+  <users>
+    <click>
+      <password_sha256_hex>@PASSWORD_SHA256@</password_sha256_hex>
+      <networks><ip>127.0.0.1</ip></networks>
+      <profile>default</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT ALL ON click.*</query>
+        <query>GRANT SELECT ON system.*</query>
+      </grants>
+    </click>
+  </users>
+</clickhouse>

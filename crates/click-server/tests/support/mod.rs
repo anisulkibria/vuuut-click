@@ -19,6 +19,16 @@ impl Harness {
     pub async fn provider(
         provider: Option<std::sync::Arc<dyn click_server::billing::PaymentProvider>>,
     ) -> Self {
+        Self::build(provider, |_| ()).await
+    }
+    /// The same isolated installation with other settings.
+    pub async fn configured(change: impl FnOnce(&mut Config)) -> Self {
+        Self::build(None, change).await
+    }
+    async fn build(
+        provider: Option<std::sync::Arc<dyn click_server::billing::PaymentProvider>>,
+        change: impl FnOnce(&mut Config),
+    ) -> Self {
         let _ = tracing_subscriber::fmt()
             .with_env_filter("click_server=error")
             .try_init();
@@ -64,6 +74,9 @@ impl Harness {
         config.require_geoip = false;
         config.geoip_path = None;
         config.secure_cookie = false;
+        config.signups = true;
+        config.platform_addresses = Vec::new();
+        change(&mut config);
         let mut state = AppState::with_services(
             store.clone(),
             config,

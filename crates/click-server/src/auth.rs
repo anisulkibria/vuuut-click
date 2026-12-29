@@ -74,6 +74,11 @@ pub async fn user(state: &AppState, headers: &HeaderMap) -> AppResult<User> {
         .bind(digest(&token)).fetch_optional(&state.store.pg).await?.ok_or_else(ApiError::unauthorized)
 }
 pub async fn register(state: &AppState, body: Credentials) -> AppResult<(String, User)> {
+    if !state.config.signups {
+        return Err(ApiError::forbidden(
+            "This installation does not open new accounts",
+        ));
+    }
     if !state.config.allow_localhost && !state.mail_service().available() {
         return Err(ApiError {
             status: axum::http::StatusCode::SERVICE_UNAVAILABLE,

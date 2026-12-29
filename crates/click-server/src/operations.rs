@@ -114,7 +114,14 @@ impl Operations {
         mac.update(ip.to_string().as_bytes());
         hex::encode(mac.finalize().into_bytes())
     }
-    pub async fn edge(&self, store: &Store, ip: IpAddr, sensitive: bool) -> AppResult<bool> {
+    /// `limit` is how many requests one address may make in this minute.
+    pub async fn edge(
+        &self,
+        store: &Store,
+        ip: IpAddr,
+        sensitive: bool,
+        limit: u32,
+    ) -> AppResult<bool> {
         if !self.distributed {
             return Ok(true);
         }
@@ -144,7 +151,7 @@ impl Operations {
                 if sensitive { "auth_ip" } else { "ip" },
                 &self.subject(window, ip),
                 1,
-                if sensitive { 20 } else { 600 },
+                limit.into(),
             )
             .await?
         } else {
@@ -300,6 +307,7 @@ pub async fn prune(store: &Store) -> anyhow::Result<()> {
     sqlx::query("DELETE FROM report_leases WHERE expires_at<clock_timestamp()")
         .execute(&store.pg)
         .await?;
+    crate::cookieless::prune(store).await?;
     Ok(())
 }
 pub async fn metrics(State(state): State<AppState>, headers: HeaderMap) -> Response {

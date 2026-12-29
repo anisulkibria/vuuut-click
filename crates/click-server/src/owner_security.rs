@@ -208,7 +208,7 @@ pub async fn account(State(s): State<AppState>, h: HeaderMap) -> AppResult<Html<
     );
     let body = format!(
         r#"<header class="topbar"><div class="breadcrumb">Your platform <span>/</span> Account &amp; security</div></header>
-        <div class="page owner-account"><header class="page-heading"><div><span class="eyebrow">OWNER ACCOUNT</span><h1>Your account and security</h1><p>{email}</p></div></header>
+        <div class="page owner-account"><header class="page-heading"><div><h1>Your account and security</h1><p>{email}</p></div></header>
         <section class="panel"><h2>Profile</h2>{profile}</section>
         <section class="panel"><h2>Password</h2>{password}</section>
         <section class="panel"><h2>Two-factor authentication</h2>{mfa}</section>
@@ -489,6 +489,53 @@ pub async fn request_reset(
         "Check your next step",
         &format!("<p>{}</p>", esc(s.mail_service().notice())),
     ))
+}
+/// A one-use link with which an operator sets the password of a platform owner,
+/// creating the account if there is none. For whoever can run commands on the
+/// server: it needs no mail service, and an owner's second factor still applies.
+pub async fn access_link(
+    store: &click_store::Store,
+    public_url: &str,
+    email: &str,
+) -> AppResult<String> {
+    let email = email.trim().to_lowercase();
+    if email.len() > 254 || email.parse::<lettre::Address>().is_err() || !email.contains('@') {
+        return Err(ApiError::bad("Use a valid email address"));
+    }
+    let mut tx = store.pg.begin().await?;
+    // `!` is not a password hash, so nothing can sign in until the link is used.
+    sqlx::query(
+        "INSERT INTO users(id,email,password_hash) VALUES($1,$2,'!') ON CONFLICT(email) DO NOTHING",
+    )
+    .bind(Uuid::new_v4())
+    .bind(&email)
+    .execute(&mut *tx)
+    .await?;
+    let user: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE email=$1 FOR UPDATE")
+        .bind(&email)
+        .fetch_one(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO platform_owners(user_id) VALUES($1) ON CONFLICT DO NOTHING")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM sessions WHERE user_id=$1 AND audience='user'")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE account_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    let token = auth::secret();
+    sqlx::query("INSERT INTO account_tokens(token_hash,user_id,purpose,expires_at) VALUES($1,$2,'owner_reset',now()+interval '24 hours')")
+        .bind(digest(&token))
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    audit(&mut tx, user, "owner.access.link").await?;
+    tx.commit().await?;
+    Ok(format!("{public_url}/owner/account/reset#{token}"))
 }
 pub async fn reset_page(h: HeaderMap) -> Html<String> {
     page(

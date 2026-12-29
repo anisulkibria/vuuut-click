@@ -150,6 +150,10 @@ impl Store {
                 "0003",
                 include_str!("../../../migrations/clickhouse/0003_richer_reports.sql"),
             ),
+            (
+                "0004",
+                include_str!("../../../migrations/clickhouse/0004_two_years.sql"),
+            ),
         ] {
             let checksum = click_core::digest(sql);
             let previous: Option<String> =

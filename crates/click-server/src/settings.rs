@@ -378,13 +378,13 @@ async fn render(
         "privacy" => {
             if let Some(w) = site {
                 content.push_str(&site_switch(&selected_sites, org_id, tab, w.id));
-                let days: i32 =
-                    sqlx::query_scalar("SELECT retention_days FROM websites WHERE id=$1")
+                let (days, longest): (i32, i32) =
+                    sqlx::query_as("SELECT w.retention_days,p.retention_days FROM websites w JOIN subscriptions s ON s.organization_id=w.organization_id JOIN plans p ON p.id=s.plan_id WHERE w.id=$1")
                         .bind(w.id)
                         .fetch_one(&s.store.pg)
                         .await?;
                 if role.can_manage() {
-                    content.push_str(&panel("Data retention",&form("retention",org_id,Some(w.id),&(field("Retention in days (7–90)","value",&days.to_string(),"number")+r#"<p class="muted">Older records are removed in hourly buckets by the maintenance worker. Shortening retention permanently removes older data.</p>"#+&button("Save retention")))));
+                    content.push_str(&panel("Data retention",&form("retention",org_id,Some(w.id),&(field(&format!("Retention in days (7–{longest})"),"value",&days.to_string(),"number")+r#"<p class="muted">Older records are removed in hourly buckets by the maintenance worker. Shortening retention permanently removes older data.</p>"#+&button("Save retention")))));
                 }
                 if role.can_edit_goals() {
                     content.push_str(&panel("Export your events",&form("export",org_id,Some(w.id),&(String::from(r#"<label>Export period<select name="value"><option value="7">Last 7 days</option><option value="1">Today</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><p class="muted">CSV exports contain up to 100,000 events and expire after 24 hours. Narrow the period for larger datasets.</p>"#)+&button("Create export")))));
@@ -488,7 +488,7 @@ async fn render(
         );
     }
     let body = format!(
-        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> Settings</div><a href="/dashboard" class="status">Back to analytics →</a></header><div class="page"><div class="page-heading"><div><span class="eyebrow">MAKE IT YOUR OWN</span><h1>A space that works for you.</h1><p>Your account, your people, and your websites.</p></div></div>{toolbar}<nav class="settings-tabs" aria-label="Settings sections">{nav}</nav>{notice}{secret}{content}</div>"#
+        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> Settings</div><a href="/dashboard" class="status">Back to analytics →</a></header><div class="page"><div class="page-heading"><div><h1>Settings</h1><p>Your account, your workspace and your websites.</p></div></div>{toolbar}<nav class="settings-tabs" aria-label="Settings sections">{nav}</nav>{notice}{secret}{content}</div>"#
     );
     Ok(dashboard::shell(h, &user.email, "settings", site_id, body).into_response())
 }
@@ -815,7 +815,7 @@ pub async fn invite_page(h: HeaderMap) -> Html<String> {
     dashboard::document(
         "Accept invitation",
         &h,
-        r#"<main id="main" class="page"><section class="panel setup-panel"><div><span class="eyebrow">A PLACE FOR YOUR TEAM</span><h1>You're invited.</h1><p>Sign in with the invited email, then accept the invitation.</p><p><a href="/signin" target="_blank" rel="noopener">Sign in</a> · <a href="/signup" target="_blank" rel="noopener">Create account</a></p></div><form action="/settings/action" method="post" class="stack"><input type="hidden" name="action" value="accept_invitation"><label>Invitation token<input id="invitation-token" name="token" required maxlength="64" autocomplete="off"></label><button class="btn primary">Accept invitation</button></form></section><script src="/assets/invite.js" defer></script></main>"#,
+        r#"<main id="main" class="page"><section class="panel setup-panel"><div><h1>Invitation</h1><p>Sign in with the invited email, then accept the invitation.</p><p><a href="/signin" target="_blank" rel="noopener">Sign in</a> · <a href="/signup" target="_blank" rel="noopener">Create account</a></p></div><form action="/settings/action" method="post" class="stack"><input type="hidden" name="action" value="accept_invitation"><label>Invitation token<input id="invitation-token" name="token" required maxlength="64" autocomplete="off"></label><button class="btn primary">Accept invitation</button></form></section><script src="/assets/invite.js" defer></script></main>"#,
     )
 }
 pub async fn invite_script() -> impl IntoResponse {

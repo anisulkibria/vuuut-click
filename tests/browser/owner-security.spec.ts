@@ -8,7 +8,7 @@ import {createHmac} from 'node:crypto';
 const test=base.extend({baseURL:async({},use)=>{
  const port=await new Promise<number>((resolve,reject)=>{const server=createServer();server.on('error',reject);server.listen(0,'127.0.0.1',()=>{const address=server.address() as {port:number};server.close(()=>resolve(address.port));});});
  const url=`http://localhost:${port}`;
- const server=spawn('./target/debug/click-server',['serve'],{env:{...process.env,BIND:`127.0.0.1:${port}`,PUBLIC_URL:url},stdio:'ignore'});
+ const server=spawn(process.env.CLICK_SERVER_BIN||'./target/debug/click-server',['serve'],{env:{...process.env,BIND:`127.0.0.1:${port}`,PUBLIC_URL:url},stdio:'ignore'});
  try{
   await expect.poll(async()=>{try{return(await fetch(url+'/readyz')).status;}catch{return 0;}},{timeout:15000}).toBe(200);
   await use(url);
@@ -25,7 +25,7 @@ function authenticatorCode(secret:string):string {
 test('owner profile, authenticator, recovery codes and password work without disturbing customer login',async({page,request,baseURL})=>{
  const email=`security-browser-${Date.now()}@test.example`;const password='correct-horse-battery-staple';
  const created=await request.post('/v1/auth/register',{headers:{Origin:baseURL!},data:{email,password,organization:'Owner security browser test'}});expect(created.status()).toBe(200);
- execFileSync('./target/debug/click-server',['grant-owner',email],{env:process.env,stdio:'pipe'});
+ execFileSync(process.env.CLICK_SERVER_BIN||'./target/debug/click-server',['grant-owner',email],{env:process.env,stdio:'pipe'});
  const customer=`customer-security-${Date.now()}@test.example`;
  expect((await page.request.post('/v1/auth/register',{headers:{Origin:baseURL!},data:{email:customer,password,organization:'Customer security test'}})).status()).toBe(200);
  await page.goto('/owner/signin');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in as owner',exact:true}).click();

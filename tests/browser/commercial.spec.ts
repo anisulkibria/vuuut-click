@@ -5,9 +5,9 @@ test('commercial fulfillment stays owner-only and readable on desktop and phone'
  const email=`commercial-owner-${Date.now()}@test.example`;
  const customer=await page.request.post('/v1/auth/register',{headers:{Origin:baseURL!},data:{email,password:'correct-horse-battery-staple'}});expect(customer.ok()).toBe(true);
  expect((await page.request.get('/owner/v1/commercial')).status()).toBe(401);
- execFileSync('target/debug/click-server',['grant-owner',email],{stdio:'pipe'});
+ execFileSync(process.env.CLICK_SERVER_BIN||'target/debug/click-server',['grant-owner',email],{stdio:'pipe'});
  await page.goto('/owner/signin');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill('correct-horse-battery-staple');await page.getByRole('button',{name:'Sign in as owner'}).click();
- await page.getByRole('link',{name:'Commercial status',exact:true}).click();await expect(page.getByRole('heading',{name:'Keep the promises behind your plans.',exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Commercial status',exact:true}).click();await expect(page.getByRole('heading',{name:'Commercial status',exact:true})).toBeVisible();
  for(const heading of ['Provider configuration','Fulfillment checks','Pending work','Recent dead mail'])await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();
  const report=await(await page.request.get('/owner/v1/commercial')).json();expect(report.mail_mode).toBe('local_file');expect(report.billing_mode).toBe('disabled');
  expect(report.queues.pending_mail).toBeGreaterThanOrEqual(0);expect(JSON.stringify(report)).not.toMatch(/recipient|token_hash|password|integration_key/);

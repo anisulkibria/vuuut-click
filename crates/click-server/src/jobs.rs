@@ -232,7 +232,7 @@ pub async fn retention(s: &AppState, h: &HeaderMap, id: Uuid, days: i32) -> AppR
     let mut tx = s.store.pg.begin().await?;
     workspace::lock_member(&mut tx, site.organization_id, user.id, Role::can_manage).await?;
     let limit:i32=sqlx::query_scalar("SELECT p.retention_days FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.organization_id=$1").bind(site.organization_id).fetch_one(&mut *tx).await?;
-    if !(7..=90).contains(&days) || days > limit {
+    if !(7..=730).contains(&days) || days > limit {
         return Err(ApiError::bad(
             "Retention must be between 7 days and your plan's retention limit",
         ));

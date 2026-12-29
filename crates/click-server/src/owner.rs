@@ -39,7 +39,7 @@ fn sign_in_page(h: &HeaderMap, error: Option<&str>) -> Html<String> {
         "Owner sign in",
         h,
         &format!(
-            r#"<div class="auth-layout"><section class="auth-story"><a class="brand" href="/owner"><span class="brand-mark">v<span>↗</span></span><span>vuuut<span class="brand-sub">CLICK</span></span></a><div><span class="eyebrow">YOUR PLATFORM. YOUR PERSPECTIVE.</span><h1>A place for<br>the bigger picture.</h1><p>Oversee your analytics platform<br>from your own space.</p></div><p class="auth-foot">Vuuut Click · Owner console</p></section><main id="main" class="auth-main"><div class="auth-card"><span class="pill">Platform owner</span><h2>Welcome to your console.</h2><p>Sign in with your platform owner account.</p>{error}<form action="/owner/auth/login" method="post" class="stack"><label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" required></label><label>Password<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label><button class="btn primary">Sign in as owner</button></form><p><a href="/owner/forgot-password">Forgot your owner password?</a></p><p class="auth-other">Looking for your website analytics? <a href="/signin">User sign in</a></p></div></main></div>"#
+            r#"<div class="auth-layout"><section class="auth-story"><a class="brand" href="/owner"><span class="brand-mark">v<span>↗</span></span><span>vuuut<span class="brand-sub">CLICK</span></span></a><div><h1>Owner console</h1><p>Workspaces, websites, delivery and connections of this installation.</p></div></section><main id="main" class="auth-main"><div class="auth-card"><h2>Sign in</h2><p>Sign in with your platform owner account.</p>{error}<form action="/owner/auth/login" method="post" class="stack"><label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" required></label><label>Password<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label><button class="btn primary">Sign in as owner</button></form><p><a href="/owner/forgot-password">Forgot your owner password?</a></p><p class="auth-other">Looking for your website analytics? <a href="/signin">User sign in</a></p></div></main></div>"#
         ),
     )
 }
@@ -221,27 +221,15 @@ pub async fn action(
 }
 
 const SECTIONS: &[(&str, &str, &str)] = &[
-    ("dashboard", "Overview", "Your platform at a glance."),
-    ("workspaces", "Workspaces", "A home for every customer."),
-    ("users", "Users", "The people behind your platform."),
-    ("websites", "Websites", "Every connected corner of the web."),
-    (
-        "subscriptions",
-        "Subscriptions",
-        "Plans and usage, in one place.",
-    ),
-    ("delivery", "Event delivery", "Keep the insights flowing."),
-    (
-        "commercial",
-        "Commercial status",
-        "Keep the promises behind your plans.",
-    ),
-    (
-        "connections",
-        "Connections",
-        "Connect your external services.",
-    ),
-    ("audit", "Audit log", "A record of what changed."),
+    ("dashboard", "Overview", "Overview"),
+    ("workspaces", "Workspaces", "Workspaces"),
+    ("users", "Users", "Users"),
+    ("websites", "Websites", "Websites"),
+    ("subscriptions", "Subscriptions", "Subscriptions"),
+    ("delivery", "Event delivery", "Event delivery"),
+    ("commercial", "Commercial status", "Commercial status"),
+    ("connections", "Connections", "Connections"),
+    ("audit", "Audit log", "Audit log"),
 ];
 
 pub(crate) fn owner_shell(h: &HeaderMap, email: &str, section: &str, body: String) -> Html<String> {
@@ -505,17 +493,15 @@ async fn render_page(s: &AppState, h: &HeaderMap, section: &str, page: u32) -> A
         };
         values.push(cells);
     }
-    let table_title = if section == "dashboard" {
-        "Customer workspaces"
+    // A directory page is its table, and its heading already says which one.
+    let heading = if section == "dashboard" {
+        r#"<div class="panel-heading"><h2>Customer workspaces</h2><span class="badge">Latest 5</span></div>"#
     } else {
-        label
+        ""
     };
-    let badge = if section == "dashboard" {
-        "Latest 5"
-    } else {
-        "100 per page"
-    };
-    content.push_str(&format!(r#"<section class="panel"><div class="panel-heading"><h2>{}</h2><span class="badge">{badge}</span></div><div class="owner-table"><table><thead><tr>"#,esc(table_title)));
+    content.push_str(&format!(
+        r#"<section class="panel">{heading}<div class="owner-table"><table><thead><tr>"#
+    ));
     for heading in headers {
         content.push_str(&format!("<th>{}</th>", esc(heading)));
     }
@@ -562,7 +548,7 @@ async fn render_page(s: &AppState, h: &HeaderMap, section: &str, page: u32) -> A
         _ => "Activity recorded in your platform audit trail.",
     };
     let body = format!(
-        r#"<header class="topbar"><div class="breadcrumb">Your platform <span>/</span> {label}</div><span class="status"><span class="tiny-dot"></span> Owner console</span></header><div class="page owner-console"><div class="page-heading"><div><span class="eyebrow">PLATFORM OWNER</span><h1>{title}</h1><p>{description}</p></div><a class="btn outlined" href="/owner/{section}?page={page}">↻ Refresh</a></div>{content}<footer class="page-footer"><span><span class="tiny-dot"></span> A clear view of your platform.</span></footer></div>"#
+        r#"<header class="topbar"><div class="breadcrumb">Your platform <span>/</span> {label}</div><span class="status">Owner console</span></header><div class="page owner-console"><div class="page-heading"><div><h1>{title}</h1><p>{description}</p></div><a class="btn outlined" href="/owner/{section}?page={page}">↻ Refresh</a></div>{content}</div>"#
     );
     Ok(owner_shell(h, &owner.email, section, body).into_response())
 }

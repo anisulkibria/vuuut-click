@@ -44,9 +44,12 @@ liveness remains available. SQL parameters carry untrusted values.
 ## Data minimization and recovery
 
 The tracker honors required consent, DNT/GPC and withdrawal. Persistent random
-browser identity and engagement are optional. No fingerprinting, form values, raw
-IPs, arbitrary queries or full referrer URLs enter analytics storage. Country is
-enriched locally from an operator-licensed MMDB. Structured telemetry uses fixed
+browser identity and engagement are optional. No form values, raw IPs, arbitrary
+queries or full referrer URLs enter analytics storage. Without a cookie, a
+visitor is a keyed hash of website, address and browser name whose random key is
+deleted after one UTC day, so it cannot be recomputed, followed to another day or
+matched across websites; see TRACKER.md. No other browser traits are read.
+Country is enriched locally from a country file on the server. Structured telemetry uses fixed
 route groups/method/status, without customer IDs, IPs, request bodies or URLs.
 
 Deletion disables collection first, then removes raw/aggregate data and related

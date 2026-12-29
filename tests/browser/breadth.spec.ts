@@ -37,7 +37,7 @@ test('extended demo reports, filters, cohort cells and cost recording work on de
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const email=`breadth-${Date.now()}@test.example`;
  await page.request.post('/v1/auth/register',{headers:{Origin:baseURL!},data:{email,password:'correct-horse-battery-staple'}});
- execFileSync('target/debug/click-server',['seed-demo',email],{env:process.env,stdio:'pipe'});
+ execFileSync(process.env.CLICK_SERVER_BIN||'target/debug/click-server',['seed-demo',email],{env:process.env,stdio:'pipe'});
  const sites=await(await page.request.get('/v1/websites')).json();const site=sites.find((s:any)=>s.is_demo);expect(site).toBeTruthy();
  await page.goto(`/dashboard?site=${site.id}&view=overview&days=7`);await expect(page.getByRole('heading',{name:'Compared with the previous period',exact:true})).toBeVisible();
  await page.goto(`/dashboard?site=${site.id}&view=content&days=7`);await expect(page.getByRole('heading',{name:'Entry, exit and content engagement',exact:true})).toBeVisible();

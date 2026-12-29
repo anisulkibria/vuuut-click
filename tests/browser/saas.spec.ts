@@ -8,17 +8,17 @@ test('demo reports are distinct and workspace workflows work in the browser',asy
  await page.getByLabel('Workspace name').fill('Browser SaaS studio');
  await page.getByLabel('Email address').fill(email);
  await page.getByLabel('Password',{exact:true}).fill('correct-horse-battery-staple');
- await page.getByRole('button',{name:'Create your workspace'}).click();
+ await page.getByRole('button',{name:'Create workspace'}).click();
  await expect(page).toHaveURL(/\/websites$/);
  await page.getByLabel('Website name').fill('Live browser site');
  await page.getByLabel('Website origin').fill(baseURL!);
  await page.getByRole('button',{name:'Add website',exact:true}).click();
  const orgs=await(await page.request.get('/v1/organizations')).json();const org=orgs[0].id;
- execFileSync('./target/debug/click-server',['seed-demo',email],{stdio:'pipe'});
+ execFileSync(process.env.CLICK_SERVER_BIN||'./target/debug/click-server',['seed-demo',email],{stdio:'pipe'});
  const sites=await(await page.request.get('/v1/websites')).json();const demo=sites.find((s:any)=>s.is_demo);const live=sites.find((s:any)=>!s.is_demo);
  await page.goto('/dashboard');await expect(page.getByText('Demo data',{exact:true})).toBeVisible();
  expect(await page.locator('.metric').filter({hasText:'Page views'}).locator('strong').innerText()).not.toBe('0');
- const reports=[['audience','Meet your audience.','Around the world'],['acquisition','See what brings them here.','Your campaigns'],['content','Stories that find their people.','Pages worth a visit'],['events','Small actions. Real progress.','Your goals']];
+ const reports=[['audience','Audience','Countries'],['acquisition','Acquisition','Campaigns'],['content','Content','Pages'],['events','Events and goals','Your goals']];
  for(const [view,title,panel] of reports){
   const r=await page.goto(`/dashboard?site=${demo.id}&view=${view}`);expect(r?.status()).toBe(200);
   await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:panel,exact:true})).toBeVisible();

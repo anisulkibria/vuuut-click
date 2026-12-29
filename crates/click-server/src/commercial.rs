@@ -163,7 +163,7 @@ pub async fn page(State(s): State<AppState>, h: HeaderMap) -> AppResult<Response
     }
     content.push_str(&format!(r#"<section class="panel"><div class="panel-heading"><h2>Recent dead mail</h2></div><div class="owner-table"><table><thead><tr><th>Record</th><th>Queued</th><th>Attempts</th><th>Action</th></tr></thead><tbody>{rows}</tbody></table></div><p class="muted">Only the latest 20 dead records are shown. Message bodies and private links are never displayed.</p></section>"#));
     let body = format!(
-        r#"<header class="topbar"><div class="breadcrumb">Your platform <span>/</span> Commercial status</div><span class="status">Owner console</span></header><div class="page owner-console"><div class="page-heading"><div><span class="eyebrow">YOUR PLATFORM</span><h1>Keep the promises behind your plans.</h1><p>Commercial delivery and retention status.</p></div><a class="btn outlined" href="/owner/commercial">Refresh</a></div>{content}</div>"#
+        r#"<header class="topbar"><div class="breadcrumb">Your platform <span>/</span> Commercial status</div><span class="status">Owner console</span></header><div class="page owner-console"><div class="page-heading"><div><h1>Commercial status</h1><p>Email, payments, exports, deletions and the maintenance worker.</p></div><a class="btn outlined" href="/owner/commercial">Refresh</a></div>{content}</div>"#
     );
     Ok(owner::owner_shell(&h, &user.email, "commercial", body).into_response())
 }

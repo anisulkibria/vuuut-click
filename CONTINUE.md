@@ -1,5 +1,23 @@
 # Vuuut Click — continue from here
 
+## Companion of Vuuut Pro — 2026-12-29
+
+Click was brought in line with the CMS and Vuuut Pro of December 2026: see the
+first entry of [CHANGELOG.md](CHANGELOG.md) for what was broken and what
+changed. It is made to run at `https://click.vuuut.com`, installed with
+[deploy/server](deploy/server/README.md) on the server of Vuuut Pro.
+
+Decisions: visitors are counted without a cookie (`consentRequired: false`),
+every active site that is not a demo or a staging copy is connected, all are on
+Click's `pro` plan (a million events a month, two years), and nobody can sign up
+at Click itself. Vuuut Pro's own domain check is trusted.
+
+Not set up: mail, live Stripe, MaxMind, monitoring and an off-machine backup.
+Before opening sign-ups, mail is the one that is required.
+
+Older sections below describe earlier states. Where they name `ghost-*` crates,
+`/ghost/…` addresses or a 90-day limit, the current code differs.
+
 ## Hostname routing fix — 2026-11-17
 
 Application requests now require the hostname and port from `PUBLIC_URL`.

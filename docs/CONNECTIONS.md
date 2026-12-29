@@ -6,6 +6,19 @@ Every mutation requires the independent owner session and exact-origin CSRF
 check. Provider passwords, platform credentials and read tokens are never
 returned in settings HTML, logs or audit records.
 
+## Countries
+
+Country lookups need a country file. There are two ways to have one.
+
+**DB-IP, without an account.** With `GEOIP_SOURCE=dbip` the connection worker
+fetches DB-IP's free IP to Country Lite file and replaces it when it is a week
+old. The data is licensed CC BY 4.0, which asks for a visible credit, so the
+country reports then link to https://db-ip.com. `deploy/server/install.sh` sets
+this up. Saved MaxMind credentials take over from it.
+
+**MaxMind, with your own license key.** See below. It is somewhat more exact and
+is updated daily.
+
 ## MaxMind
 
 Enter your numeric MaxMind account ID and GeoLite license key, save, then choose
@@ -22,7 +35,8 @@ Official download/authentication reference:
 https://dev.maxmind.com/geoip/updating-databases/.
 
 Production can start for owner setup without a database: `/readyz` and browser
-collection return 503 until a Country reader is available. An existing
+collection return 503 until a Country reader is available. With DB-IP that takes
+the few seconds of the first download. An existing
 `GEOIP_PATH` remains supported; invalid configured files still fail startup.
 
 ## SMTP and Stripe

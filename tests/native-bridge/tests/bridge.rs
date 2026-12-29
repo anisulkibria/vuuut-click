@@ -12,70 +12,69 @@ use tokio::sync::RwLock;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-async fn cms(origin: &str, host: Value) -> (ghost_api::AppState, String) {
-    let db = ghost_db::connect_in_memory().await.unwrap();
-    ghost_db::seed::seed_if_empty(&db).await.unwrap();
+async fn cms(origin: &str, host: Value) -> (vuuut_api::AppState, String) {
+    let db = vuuut_db::connect_in_memory().await.unwrap();
+    vuuut_db::seed::seed_if_empty(&db).await.unwrap();
     let owner =
-        ghost_db::repos::users::setup_owner(&db, "Native owner", "owner@native.test", "test-hash")
+        vuuut_db::repos::users::setup_owner(&db, "Native owner", "owner@native.test", "test-hash")
             .await
             .unwrap();
-    let session = ghost_db::repos::sessions::create(&db, &owner.id)
+    let session = vuuut_db::repos::sessions::create(&db, &owner.id)
         .await
         .unwrap();
-    let settings = Arc::new(ghost_db::SettingsCache::from_values([
+    let settings = Arc::new(vuuut_db::SettingsCache::from_values([
         ("site_url".into(), json!(origin)),
         ("web_analytics".into(), json!(true)),
         ("title".into(), json!("Native publication")),
     ]));
-    let mut config:ghost_core::Config=serde_json::from_value(json!({"url":origin,"server":{},"database":{"connection":{"filename":":memory:"}},"paths":{},"hostSettings":host})).unwrap();
+    let mut config:vuuut_core::Config=serde_json::from_value(json!({"url":origin,"server":{},"database":{"connection":{"filename":":memory:"}},"paths":{},"hostSettings":host})).unwrap();
     config.env = "development".into();
-    let routes = ghost_routing::routes_yaml::parse_routes_yaml(
-        ghost_routing::routes_yaml::DEFAULT_ROUTES_YAML,
+    let routes = vuuut_routing::routes_yaml::parse_routes_yaml(
+        vuuut_routing::routes_yaml::DEFAULT_ROUTES_YAML,
     )
     .unwrap();
-    let router = Arc::new(ghost_routing::RouterTree::build(&routes).unwrap());
+    let router = Arc::new(vuuut_routing::RouterTree::build(&routes).unwrap());
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../.local/siblings/vuuut/content/themes/source");
-    let deps = ghost_render::HelperDeps {
+        .join("../../.local/siblings/vuuut/content/themes/wellspring");
+    let deps = vuuut_render::HelperDeps {
         pool: Arc::new(db.clone()),
         runtime: tokio::runtime::Handle::current(),
-        url_resolver: ghost_api::themes::url_resolver(router.clone()),
+        url_resolver: vuuut_api::themes::url_resolver(router.clone()),
         asset_hashes: Arc::new(HashMap::new()),
         global_asset_hash: "native-test".into(),
         theme_dir: dir.clone(),
         site_origin: origin.into(),
         content_api_key: String::new(),
     };
-    let theme = ghost_render::load_and_activate(&dir, &deps, HashMap::new()).unwrap();
+    let theme = vuuut_render::load_and_activate(&dir, &deps, HashMap::new()).unwrap();
     (
-        ghost_api::AppState {
+        vuuut_api::AppState {
             db,
             config: Arc::new(config),
             settings,
             theme: Arc::new(RwLock::new(Arc::new(theme))),
             router: Arc::new(RwLock::new(router)),
             redirects: Arc::new(RwLock::new(Arc::new(
-                ghost_routing::redirects::Redirects::default(),
+                vuuut_routing::redirects::Redirects::default(),
             ))),
             setup_done: Arc::new(AtomicBool::new(true)),
             frontend_key: Arc::new(RwLock::new(None)),
-            limits: Arc::new(ghost_db::limits::Limits::load(&host)),
+            limits: Arc::new(vuuut_db::limits::Limits::load(&host)),
+            firewall: vuuut_db::repos::firewall::RuleCache::empty(),
         },
-        format!("ghost-admin-api-session={session}"),
+        format!("vuuut-admin-session={session}"),
     )
 }
-async fn member(db: &ghost_db::Db, id: &str) {
+async fn member(db: &vuuut_db::Db, id: &str) {
     sqlx::query("INSERT INTO members(id,uuid,transient_id,email,status,created_at) VALUES(?,?,?,?,'free',?)")
-        .bind(id).bind(Uuid::new_v4().to_string()).bind(Uuid::new_v4().to_string()).bind(format!("{id}@native.test")).bind(ghost_core::dates::now_db()).execute(db).await.unwrap();
+        .bind(id).bind(Uuid::new_v4().to_string()).bind(Uuid::new_v4().to_string()).bind(format!("{id}@native.test")).bind(vuuut_core::dates::now_db()).execute(db).await.unwrap();
 }
-async fn ui(state: &ghost_api::AppState, cookie: &str) -> (axum::http::StatusCode, String) {
-    let app = axum::Router::new()
-        .nest("/ghost", ghost_admin_ui::admin_ui_router(state.clone()))
-        .with_state(state.clone());
+async fn ui(state: &vuuut_api::AppState, cookie: &str) -> (axum::http::StatusCode, String) {
+    let app = vuuut_admin_ui::admin_ui_router(state.clone()).with_state(state.clone());
     let response = app
         .oneshot(
             axum::http::Request::builder()
-                .uri("/ghost/analytics/click/")
+                .uri("/vuuut/analytics/click/")
                 .header("cookie", cookie)
                 .body(axum::body::Body::empty())
                 .unwrap(),
@@ -102,7 +101,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     .unwrap();
     let root = std::env::temp_dir().join(format!("vuuut-native-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&root).unwrap();
-    let mut config:pro_core::Config=serde_json::from_value(json!({"url":"http://pro.localhost:8080","subdomainBase":"localhost","server":{"port":8080},"paths":{"ghostBinary":"/usr/bin/true","dataDir":root},"tenants":{"env":"development"},"click":{"baseUrl":h.base,"platformKey":platform_key,"consentRequired":false,"planMap":{"creator":"pro"}}})).unwrap();
+    let mut config:pro_core::Config=serde_json::from_value(json!({"url":"http://pro.localhost:8080","subdomainBase":"localhost","server":{"port":8080},"paths":{"vuuutBinary":"/usr/bin/true","dataDir":root},"tenants":{"env":"development"},"click":{"baseUrl":h.base,"platformKey":platform_key,"consentRequired":false,"planMap":{"creator":"pro"}}})).unwrap();
     config.env = "development".into();
     config.base_dir = root.clone();
     let config = Arc::new(config);
@@ -184,12 +183,12 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     let mut backup_policy = (*state.config).clone();
     backup_policy.host_settings = backup_config["hostSettings"].clone();
     backup_state.config = Arc::new(backup_policy);
-    assert!(ghost_api::click::connection(&backup_state)
+    assert!(vuuut_api::click::connection(&backup_state)
         .await
         .unwrap()
         .is_none());
 
-    assert_eq!(ghost_api::click::drain_once(&state).await.unwrap(), 0);
+    assert_eq!(vuuut_api::click::drain_once(&state).await.unwrap(), 0);
     assert!(sqlx::query_scalar::<_, bool>(
         "SELECT connected FROM native_connections WHERE website_id=$1"
     )
@@ -198,7 +197,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     .await
     .unwrap());
     member(&state.db, "member-1").await;
-    ghost_api::member_events::record_payment_once(
+    vuuut_api::member_events::record_payment_once(
         &state,
         "member-1",
         2000,
@@ -208,7 +207,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     )
     .await
     .unwrap();
-    ghost_api::member_events::record_payment_once(
+    vuuut_api::member_events::record_payment_once(
         &state,
         "member-1",
         2000,
@@ -218,7 +217,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     )
     .await
     .unwrap();
-    ghost_api::member_events::record_payment_once(
+    vuuut_api::member_events::record_payment_once(
         &state,
         "member-1",
         -500,
@@ -230,7 +229,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     .unwrap();
     // Rolled-back member mutations must not emit accepted analytics.
     let mut tx = state.db.begin().await.unwrap();
-    sqlx::query("INSERT INTO members(id,uuid,transient_id,email,created_at) VALUES('rollback','rollback','rollback','rollback@native.test',?)").bind(ghost_core::dates::now_db()).execute(&mut *tx).await.unwrap();
+    sqlx::query("INSERT INTO members(id,uuid,transient_id,email,created_at) VALUES('rollback','rollback','rollback','rollback@native.test',?)").bind(vuuut_core::dates::now_db()).execute(&mut *tx).await.unwrap();
     tx.rollback().await.unwrap();
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM click_outbox")
@@ -239,14 +238,14 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
             .unwrap(),
         3
     );
-    assert_eq!(ghost_api::click::drain_once(&state).await.unwrap(), 3);
-    assert_eq!(ghost_api::click::drain_once(&state).await.unwrap(), 0);
+    assert_eq!(vuuut_api::click::drain_once(&state).await.unwrap(), 3);
+    assert_eq!(vuuut_api::click::drain_once(&state).await.unwrap(), 0);
     // Reintroduce the same delivery after acceptance to model a lost ack.
     sqlx::query("INSERT INTO click_outbox(id,kind,amount_minor,currency,occurred_at,available_at) SELECT 'payment:' || id,'payment',amount,upper(currency),created_at,'' FROM members_payment_events WHERE amount>0").execute(&state.db).await.unwrap();
-    assert_eq!(ghost_api::click::drain_once(&state).await.unwrap(), 1);
+    assert_eq!(vuuut_api::click::drain_once(&state).await.unwrap(), 1);
     assert_eq!(sqlx::query_scalar::<_,i64>("SELECT sum(accepted_events)::bigint FROM usage_records WHERE organization_id=(SELECT organization_id FROM websites WHERE id=$1)").bind(website).fetch_one(&h.store.pg).await.unwrap(),3);
     h.store.drain_once().await.unwrap();
-    let report = ghost_api::click::report(&state, "native-staff", "Owner", 30)
+    let report = vuuut_api::click::report(&state, "native-staff", "Owner", 30)
         .await
         .unwrap();
     assert_eq!(report["revenue"][0]["total_minor"], "1500");
@@ -266,7 +265,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     );
     assert!(!html.contains(c["integrationKey"].as_str().unwrap()));
     assert!(!html.contains(&platform_key));
-    sqlx::query("INSERT INTO posts(id,uuid,title,slug,status,type,created_at) VALUES('native-post','native-post','Native post','native-post','published','post',?)").bind(ghost_core::dates::now_db()).execute(&state.db).await.unwrap();
+    sqlx::query("INSERT INTO posts(id,uuid,title,slug,status,type,created_at) VALUES('native-post','native-post','Native post','native-post','published','post',?)").bind(vuuut_core::dates::now_db()).execute(&state.db).await.unwrap();
     let session = Uuid::new_v4();
     let events=["/native-post/","/native-post"].iter().map(|path|json!({"event_id":Uuid::new_v4(),"session_id":session,"name":"pageview","url":format!("http://bridge.localhost:8080{path}")})).collect::<Vec<_>>();
     let response = h
@@ -284,7 +283,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     assert_eq!(response.status(), reqwest::StatusCode::ACCEPTED);
     h.store.drain_once().await.unwrap();
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    let projected = ghost_api::click::cms_stats(
+    let projected = vuuut_api::click::cms_stats(
         &state,
         "native-staff",
         "Owner",
@@ -299,7 +298,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     assert_eq!(projected["stats"][0]["views"], 2);
     assert_eq!(projected["stats"][0]["visitors"], 1);
     assert_eq!(projected["stats"][0]["label"], "/native-post/");
-    let response = ghost_api::stats::admin_router()
+    let response = vuuut_api::stats::admin_router()
         .with_state(state.clone())
         .oneshot(
             axum::http::Request::builder()
@@ -319,13 +318,11 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     .unwrap();
     assert_eq!(payload["stats"][0]["views"], 2);
     assert_eq!(payload["stats"][0]["visitors"], 1);
-    let post_app = axum::Router::new()
-        .nest("/ghost", ghost_admin_ui::admin_ui_router(state.clone()))
-        .with_state(state.clone());
+    let post_app = vuuut_admin_ui::admin_ui_router(state.clone()).with_state(state.clone());
     let response = post_app
         .oneshot(
             axum::http::Request::builder()
-                .uri("/ghost/posts/native-post/analytics/")
+                .uri("/vuuut/posts/native-post/analytics/")
                 .header("cookie", &cookie)
                 .body(axum::body::Body::empty())
                 .unwrap(),
@@ -350,12 +347,11 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
         !post_html.contains("Click could not load the CMS report"),
         "{post_html}"
     );
-    let response = axum::Router::new()
-        .nest("/ghost", ghost_admin_ui::admin_ui_router(state.clone()))
+    let response = vuuut_admin_ui::admin_ui_router(state.clone())
         .with_state(state.clone())
         .oneshot(
             axum::http::Request::builder()
-                .uri("/ghost/analytics/")
+                .uri("/vuuut/analytics/")
                 .header("cookie", &cookie)
                 .body(axum::body::Body::empty())
                 .unwrap(),
@@ -378,7 +374,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     );
     assert!(!home.contains(c["integrationKey"].as_str().unwrap()));
 
-    let front = ghost_front::site_router(state.clone());
+    let front = vuuut_front::site_router(state.clone());
     let response = front
         .oneshot(
             axum::http::Request::builder()
@@ -414,7 +410,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     let mut broken = (*config).clone();
     broken.click["baseUrl"] = json!("http://127.0.0.1:1");
     let broken = Arc::new(broken);
-    pro_db::tenants::set_plan(&db, &tenant.id, "starter")
+    pro_db::tenants::set_plan(&db, &tenant.id, "starter", 1)
         .await
         .unwrap();
     pro_provision::click::sync_once(&db, &broken, &supervisor)
@@ -442,7 +438,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     pro_provision::click::sync_once(&db, &config, &supervisor)
         .await
         .unwrap();
-    assert!(ghost_api::click::report(&state, "native-staff", "Owner", 7)
+    assert!(vuuut_api::click::report(&state, "native-staff", "Owner", 7)
         .await
         .is_err());
     assert!(
@@ -460,7 +456,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     let mut disabled_config = (*state.config).clone();
     disabled_config.host_settings = disabled["hostSettings"].clone();
     disabled_state.config = Arc::new(disabled_config);
-    assert!(ghost_api::click::connection(&disabled_state)
+    assert!(vuuut_api::click::connection(&disabled_state)
         .await
         .unwrap()
         .is_none());
@@ -537,7 +533,7 @@ async fn actual_platform_cms_and_click_adapters_work_together() {
     restored_config.host_settings = restored["hostSettings"].clone();
     restored_state.config = Arc::new(restored_config);
     assert_eq!(
-        ghost_api::click::drain_once(&restored_state).await.unwrap(),
+        vuuut_api::click::drain_once(&restored_state).await.unwrap(),
         0
     );
     assert_eq!(
@@ -627,7 +623,7 @@ async fn browser(origin: &str, cookie: &str, mode: &str) {
         .env("NATIVE_TEST_CMS", origin)
         .env(
             "NATIVE_TEST_COOKIE",
-            cookie.trim_start_matches("ghost-admin-api-session="),
+            cookie.trim_start_matches("vuuut-admin-session="),
         )
         .env("NATIVE_TEST_SCREENSHOTS", screenshots)
         .status()
@@ -659,19 +655,17 @@ async fn standalone_native_admin_consent_rotation_disconnect_and_privilege_bound
     let key = click_server::auth::secret();
     sqlx::query("INSERT INTO api_keys(id,website_id,token_hash,label,scope) VALUES($1,$2,$3,'standalone test','integration')").bind(Uuid::new_v4()).bind(id).bind(click_core::digest(&key)).execute(&h.store.pg).await.unwrap();
     let (state, cookie) = cms(&origin, Value::Null).await;
-    let admin = axum::Router::new()
-        .nest("/ghost", ghost_admin_ui::admin_ui_router(state.clone()))
-        .with_state(state.clone());
+    let admin = vuuut_admin_ui::admin_ui_router(state.clone()).with_state(state.clone());
     let server_state = state.clone();
     let server = tokio::spawn(async move {
         axum::serve(
             listener,
-            admin.merge(ghost_front::site_router(server_state)),
+            admin.merge(vuuut_front::site_router(server_state)),
         )
         .await
         .unwrap()
     });
-    let url = format!("{origin}/ghost/analytics/click/");
+    let url = format!("{origin}/vuuut/analytics/click/");
     let no_origin = c
         .post(&url)
         .header("cookie", &cookie)
@@ -708,7 +702,7 @@ async fn standalone_native_admin_consent_rotation_disconnect_and_privilege_bound
     )
     .await;
     assert_eq!(response.status(), reqwest::StatusCode::SEE_OTHER);
-    let configured = ghost_api::click::connection(&state).await.unwrap().unwrap();
+    let configured = vuuut_api::click::connection(&state).await.unwrap().unwrap();
     assert_eq!(
         configured.collection_id,
         site["collection_id"].as_str().unwrap()
@@ -727,20 +721,20 @@ async fn standalone_native_admin_consent_rotation_disconnect_and_privilege_bound
     assert!(!html.contains(&key));
     // A less privileged staff account cannot read the native report or change
     // the connector, even with the same website and a valid staff session.
-    let author = ghost_core::ids::new_id();
-    sqlx::query("INSERT INTO users(id,name,slug,email,password,status,created_at) VALUES(?,'Author','native-author','author@native.test','unused','active',?)").bind(&author).bind(ghost_core::dates::now_db()).execute(&state.db).await.unwrap();
+    let author = vuuut_core::ids::new_id();
+    sqlx::query("INSERT INTO users(id,name,slug,email,password,status,created_at) VALUES(?,'Author','native-author','author@native.test','unused','active',?)").bind(&author).bind(vuuut_core::dates::now_db()).execute(&state.db).await.unwrap();
     sqlx::query(
         "INSERT INTO roles_users(id,role_id,user_id) SELECT ?,id,? FROM roles WHERE name='Author'",
     )
-    .bind(ghost_core::ids::new_id())
+    .bind(vuuut_core::ids::new_id())
     .bind(&author)
     .execute(&state.db)
     .await
     .unwrap();
-    let author_session = ghost_db::repos::sessions::create(&state.db, &author)
+    let author_session = vuuut_db::repos::sessions::create(&state.db, &author)
         .await
         .unwrap();
-    let author_cookie = format!("ghost-admin-api-session={author_session}");
+    let author_cookie = format!("vuuut-admin-session={author_session}");
     assert_eq!(
         c.get(&url)
             .header("cookie", &author_cookie)
@@ -773,13 +767,13 @@ async fn standalone_native_admin_consent_rotation_disconnect_and_privilege_bound
             .status(),
         reqwest::StatusCode::SEE_OTHER
     );
-    let rotated = ghost_api::click::connection(&state).await.unwrap().unwrap();
+    let rotated = vuuut_api::click::connection(&state).await.unwrap().unwrap();
     assert_ne!(rotated.integration_key, key);
     assert!(rotated.pending_key.is_none());
     assert_eq!(
         c.post(format!("{}/native/v1/websites/{id}/connect", h.base))
             .bearer_auth(&key)
-            .json(&json!({"issuer":format!("{origin}/ghost/api/admin/"),"jwks":{"keys":[]}}))
+            .json(&json!({"issuer":format!("{origin}/vuuut/api/admin/"),"jwks":{"keys":[]}}))
             .send()
             .await
             .unwrap()
@@ -814,9 +808,9 @@ async fn standalone_native_admin_consent_rotation_disconnect_and_privilege_bound
         .unwrap()
         .error_for_status()
         .unwrap();
-    ghost_api::click::rotate(&state).await.unwrap();
+    vuuut_api::click::rotate(&state).await.unwrap();
     assert_eq!(
-        ghost_api::click::connection(&state)
+        vuuut_api::click::connection(&state)
             .await
             .unwrap()
             .unwrap()
@@ -842,7 +836,7 @@ async fn standalone_native_admin_consent_rotation_disconnect_and_privilege_bound
             .status(),
         reqwest::StatusCode::SEE_OTHER
     );
-    assert!(ghost_api::click::connection(&state)
+    assert!(vuuut_api::click::connection(&state)
         .await
         .unwrap()
         .is_none());
@@ -886,8 +880,8 @@ async fn newsletter_editions_cross_the_signed_worker_with_no_member_identity_or_
         json!({"baseUrl":h.base,"websiteId":id,"integrationKey":key,"consentRequired":true}),
     )
     .unwrap();
-    ghost_api::click::connect(&state, connection).await.unwrap();
-    let now = ghost_core::dates::now_db();
+    vuuut_api::click::connect(&state, connection).await.unwrap();
+    let now = vuuut_core::dates::now_db();
     let mut tx = state.db.begin().await.unwrap();
     sqlx::query("INSERT INTO posts(id,uuid,title,slug,status,type,created_at) VALUES('edition-post','edition-post','A private CMS-only title','edition-post','published','post',?)").bind(&now).execute(&mut *tx).await.unwrap();
     sqlx::query("INSERT INTO emails(id,post_id,status,created_at) VALUES('worker-edition','edition-post','submitted',?)").bind(&now).execute(&mut *tx).await.unwrap();
@@ -902,7 +896,7 @@ async fn newsletter_editions_cross_the_signed_worker_with_no_member_identity_or_
         sqlx::query("INSERT INTO newsletter_clicks(id,link_id,member_uuid,email_id,created_at) VALUES(?,'edition-link',?,'worker-edition',?)").bind(source).bind(&uuid).bind(&now).execute(&mut *tx).await.unwrap();
     }
     tx.commit().await.unwrap();
-    assert_eq!(ghost_api::click::drain_once(&state).await.unwrap(), 3);
+    assert_eq!(vuuut_api::click::drain_once(&state).await.unwrap(), 3);
     let payloads: Vec<Value> =
         sqlx::query_scalar("SELECT payload FROM event_outbox WHERE website_id=$1")
             .bind(id)
@@ -934,7 +928,7 @@ async fn newsletter_editions_cross_the_signed_worker_with_no_member_identity_or_
         .unwrap();
     assert_eq!(
         report["editions"][0]["newsletter_id"],
-        ghost_api::click::edition_hash(&id.to_string(), "worker-edition")
+        vuuut_api::click::edition_hash(&id.to_string(), "worker-edition")
     );
     assert_eq!(report["editions"][0]["sent_recipients"], 1);
     assert_eq!(report["editions"][0]["opened_recipients"], 1);

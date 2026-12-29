@@ -13,6 +13,15 @@ The tracker bundle is committed, so Rust can compile without Node. Rebuild the b
 
 The local test-page link is enabled only when ALLOW_LOCALHOST=true and the registered website origin equals PUBLIC_URL. It collects actual visits, is labeled as a development test page, and is disabled in production.
 
+## One Linux server, without containers
+
+`deploy/server/install.sh` installs and updates Click on an Ubuntu or Debian
+server that may already run other sites: PostgreSQL from the distribution, a
+pinned ClickHouse of its own, three systemd services, a nightly local backup, no
+Docker. This is how click.vuuut.com runs, beside Vuuut Pro. Read
+[deploy/server/README.md](../deploy/server/README.md). The rest of this page is
+about containers and applies to both where it speaks of Click itself.
+
 ## Production preparation
 
 Containers are an optional production deployment choice. Dockerfile builds a Rust binary and runs it unprivileged. `deploy/compose.production.yml` contains PostgreSQL, ClickHouse, app and Caddy with persistent volumes, health checks and memory limits. These configuration templates are not a production-readiness certification. A Linux container image build, TLS/domain deployment, backup restore drill and the release gates in SECURITY.md must pass before public launch.
@@ -27,6 +36,9 @@ Containers are an optional production deployment choice. Dockerfile builds a Rus
 Use the same deployment/API for standalone Ghost. Native Vuuut/Vuuut-pro provisioning, plan/domain lifecycle and server-side staff exchange are implemented; see GHOST_INTEGRATION.md for opt-in configuration.
 
 ## GeoIP updates
+
+`GEOIP_SOURCE=dbip` needs no account: Click fetches DB-IP's free country file
+itself, weekly. Otherwise:
 
 Use **Owner console → Connections → MaxMind** to save licensed credentials and
 install/update Country data. Updates are bounded, validated and atomic, retain
@@ -47,11 +59,11 @@ A complete recovery point includes PostgreSQL (control, credentials, dedup ledge
 
 Encrypted S3-compatible backup and isolated restore tools are implemented in scripts/backup.py. Local validation does not prove off-machine storage or a production recovery schedule; complete those deployment gates before commercial operation. See OPERATIONS.md. For local development, named Docker volumes survive stops; `down -v` destroys them and is intentionally never used by run.sh.
 
-Migrations apply before the listener starts. PostgreSQL SQLx migration history is versioned/checksummed. ClickHouse migrations 0001–0003 are idempotent, serialized with a PostgreSQL advisory lock and recorded with checksums in control_migrations. Future schema changes require new migration versions and backfill tests. Take verified backups before every migration; pin a container tag for rollback. Roll back binaries only across compatible schemas; destructive schema rollback requires the tested restore procedure. Do not drop tables or mutate sibling Ghost schemas.
+Migrations apply before the listener starts. PostgreSQL SQLx migration history is versioned/checksummed. ClickHouse migrations 0001–0004 are idempotent, serialized with a PostgreSQL advisory lock and recorded with checksums in control_migrations. Future schema changes require new migration versions and backfill tests. Take verified backups before every migration; pin a container tag for rollback. Roll back binaries only across compatible schemas; destructive schema rollback requires the tested restore procedure. Do not drop tables or mutate sibling Ghost schemas.
 
 ## Transactional mail and billing configuration
 
-Production registration requires configured SMTP; domain creation requires verified email. Set SMTP_HOST, SMTP_PORT (587 STARTTLS or 465 TLS), SMTP_FROM, and optionally both SMTP_USERNAME/SMTP_PASSWORD. Without SMTP, local development writes 0600 messages under ignored `.local/mail` (0700); it never pretends to send external email. Account-token queue bodies are cleared after delivery. Monitor pending/dead mail and manage local mailbox retention; automatic local-mail deletion is not implemented.
+`SIGNUPS=closed` switches registration off: `/signup` says so, the API answers 403, and no SMTP is needed to start. The sites of a hosting platform and invited owners are not affected. `click-server owner-link <email>` prints a link with which that person chooses the owner password; it works once, within a day. With sign-ups open, production registration requires configured SMTP; domain creation requires verified email. Set SMTP_HOST, SMTP_PORT (587 STARTTLS or 465 TLS), SMTP_FROM, and optionally both SMTP_USERNAME/SMTP_PASSWORD. Without SMTP, local development writes 0600 messages under ignored `.local/mail` (0700); it never pretends to send external email. Account-token queue bodies are cleared after delivery. Monitor pending/dead mail and manage local mailbox retention; automatic local-mail deletion is not implemented.
 
 Stripe configuration: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICES_JSON such as `{"pro:monthly":"price_...","pro:annual":"price_..."}`. Configure the provider webhook for checkout.session.completed and customer.subscription.created/updated/deleted at `/v1/billing/webhooks/stripe`. Keep test/live modes consistent. Customer owners use Billing & usage in settings; platform manual grants cannot replace a provider-linked subscription. Verify real checkout, portal, cancellation, failed payment and webhook redelivery in the operator's Stripe test account before launch. Real Stripe test-mode and controlled-inbox SMTP checks are recorded in COMMERCIAL_VALIDATION.md. Test validation does not configure live billing or production sender/domain settings.
 

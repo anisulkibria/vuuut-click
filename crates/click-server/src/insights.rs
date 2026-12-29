@@ -22,12 +22,12 @@ pub struct InsightsQuery {
     dimension: Option<String>,
 }
 const VIEWS: &[(&str, &str, &str)] = &[
-    ("funnels", "Funnels", "From discovery to the next step."),
-    ("journeys", "Journeys", "Every visit tells a story."),
-    ("revenue", "Revenue", "Understand what brings value."),
-    ("performance", "Web Vitals", "Make every visit feel better."),
-    ("retention", "Retention", "See what brings readers back."),
-    ("newsletters", "Newsletters", "Understand every edition."),
+    ("funnels", "Funnels", "Funnels"),
+    ("journeys", "Journeys", "Journeys"),
+    ("revenue", "Revenue", "Revenue"),
+    ("performance", "Web Vitals", "Web Vitals"),
+    ("retention", "Retention", "Retention"),
+    ("newsletters", "Newsletters", "Newsletters"),
     (
         "campaigns",
         "Campaign ROI",
@@ -101,7 +101,7 @@ pub async fn page(
         "funnels" => {
             let funnels:Vec<Funnel>=sqlx::query_as("SELECT id,name,steps,window_seconds,scope FROM funnels WHERE website_id=$1 ORDER BY created_at LIMIT 100").bind(id).fetch_all(&s.store.pg).await?;
             if funnels.is_empty() {
-                content.push_str(&panel("See the steps that count","<p>Create a funnel using page paths and custom events to measure sessions that reach each step.</p>"));
+                content.push_str(&panel("No funnels yet","<p>Create a funnel using page paths and custom events to measure sessions that reach each step.</p>"));
             }
             for funnel in funnels {
                 let report = analytics::funnel_report(&s.store, &site, funnel, start, end).await?;
@@ -167,7 +167,7 @@ pub async fn page(
         "journeys" => {
             let journeys = analytics::journey_data(&s.store, &site, start, end).await?;
             if journeys.is_empty() {
-                content.push_str(&panel("A story starts with a visit","<p>Accepted page views and custom events will appear here as session journeys.</p>"));
+                content.push_str(&panel("No journeys yet","<p>Accepted page views and custom events will appear here as session journeys.</p>"));
             }
             for journey in journeys {
                 let mut steps = String::new();
@@ -238,7 +238,7 @@ pub async fn page(
                     &body,
                 ),
             ));
-            content.push_str(&panel("Connect authoritative revenue",&format!(r#"<p>Send payment and refund events from your backend using a website integration credential. Net revenue deducts recorded refunds, with a 30-day session lookback. Currencies are reported separately.</p><a class="btn outlined small" href="/settings?tab=keys&amp;org={}&amp;site={id}">Manage integration credentials →</a>"#,site.organization_id)));
+            content.push_str(&panel("No revenue yet",&format!(r#"<p>Send payment and refund events from your backend using a website integration credential. Net revenue deducts recorded refunds, with a 30-day session lookback. Currencies are reported separately.</p><a class="btn outlined small" href="/settings?tab=keys&amp;org={}&amp;site={id}">Manage integration credentials →</a>"#,site.organization_id)));
         }
         "newsletters" => {
             content.push_str(&crate::explore_ui::newsletters(&s.store, &site, start, end).await?)
@@ -295,7 +295,7 @@ pub async fn page(
         _ => {}
     }
     let body = format!(
-        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> {label}</div><a class="status" href="/dashboard?site={id}">Overview →</a></header><div class="page"><div class="page-heading"><div><span class="eyebrow">FOLLOW THE DETAILS</span><h1>{title}</h1><p>Deeper insights for {}.</p></div><a class="btn outlined" href="/insights?site={id}&amp;view={view}&amp;days={days}">↻ Refresh</a></div><div class="toolbar"><form method="get" action="/insights"><input type="hidden" name="view" value="{view}"><label class="sr-only" for="insight-site">Website</label><select id="insight-site" name="site">{options}</select><label class="sr-only" for="insight-period">Period</label><select id="insight-period" name="days">{periods}</select><button class="btn small">Apply</button></form><span class="muted">Periods use UTC collection time</span></div><nav class="settings-tabs" aria-label="Advanced analytics">{nav}</nav>{content}</div>"#,
+        r#"<header class="topbar"><div class="breadcrumb">Your workspace <span>/</span> {label}</div><a class="status" href="/dashboard?site={id}">Overview →</a></header><div class="page"><div class="page-heading"><div><h1>{title}</h1><p>{}</p></div><a class="btn outlined" href="/insights?site={id}&amp;view={view}&amp;days={days}">↻ Refresh</a></div><div class="toolbar"><form method="get" action="/insights"><input type="hidden" name="view" value="{view}"><label class="sr-only" for="insight-site">Website</label><select id="insight-site" name="site">{options}</select><label class="sr-only" for="insight-period">Period</label><select id="insight-period" name="days">{periods}</select><button class="btn small">Apply</button></form><span class="muted">Periods use UTC collection time</span></div><nav class="settings-tabs" aria-label="Advanced analytics">{nav}</nav>{content}</div>"#,
         esc(&site.name)
     );
     Ok(dashboard::shell(&h, &user.email, "insights", Some(id), body).into_response())

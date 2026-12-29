@@ -30,13 +30,13 @@ async fn replicas_share_private_abuse_budgets_and_report_leases() {
     let ip = "203.0.113.29".parse().unwrap();
     for index in 0..20 {
         assert!(if index % 2 == 0 {
-            a.operations.edge(&h.store, ip, true).await
+            a.operations.edge(&h.store, ip, true, 20).await
         } else {
-            b.operations.edge(&h.store, ip, true).await
+            b.operations.edge(&h.store, ip, true, 20).await
         }
         .unwrap());
     }
-    assert!(!b.operations.edge(&h.store, ip, true).await.unwrap());
+    assert!(!b.operations.edge(&h.store, ip, true, 20).await.unwrap());
     let subjects: Vec<String> =
         sqlx::query_scalar("SELECT subject FROM request_budgets WHERE scope='auth_ip'")
             .fetch_all(&h.store.pg)

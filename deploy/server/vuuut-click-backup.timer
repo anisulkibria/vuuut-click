@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly copy of Vuuut Click on this machine
+
+[Timer]
+OnCalendar=*-*-* 03:40:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

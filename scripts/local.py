@@ -186,7 +186,7 @@ def install():
     atomic(receipt,json.dumps({'version':VERSIONS['clickhouse']['version'],'release_sha256':asset['sha256'],'installed_sha256':file_hash(target)},indent=2)+'\n')
 
 SIBLINGS = LOCAL / 'siblings'
-SIBLING_DEFAULTS = {'vuuut': ('VUUUT_DIR', 'crates/ghost-api/Cargo.toml'),
+SIBLING_DEFAULTS = {'vuuut': ('VUUUT_DIR', 'crates/vuuut-api/Cargo.toml'),
                     'vuuut-pro': ('VUUUT_PRO_DIR', 'crates/pro-core/Cargo.toml')}
 
 def sibling_dir(name):

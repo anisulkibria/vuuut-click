@@ -92,7 +92,7 @@ async fn real_event_pipeline_is_durable_deduplicated_and_tenant_isolated() {
         assert_eq!(home.status(), StatusCode::OK);
         assert_eq!(home.url().path(), "/");
         let body = home.text().await.unwrap();
-        assert!(body.contains("Behind every"));
+        assert!(body.contains("Analytics for your Vuuut site"));
         assert!(!body.contains("owner@test.example"));
     }
     let orgs: Value = owner
@@ -222,7 +222,7 @@ async fn real_event_pipeline_is_durable_deduplicated_and_tenant_isolated() {
         .text()
         .await
         .unwrap();
-    assert!(html.contains("The bigger picture."));
+    assert!(html.contains("<h1>Overview</h1>"));
     assert!(html.contains("GB"));
     assert!(html.contains("/post"));
     assert!(!html.contains("do-not-store"));

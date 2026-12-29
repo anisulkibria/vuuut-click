@@ -4,6 +4,7 @@ pub mod auth;
 pub mod billing;
 pub mod commercial;
 pub mod config;
+pub mod cookieless;
 pub mod costs;
 pub mod dashboard;
 pub mod demo;
@@ -57,6 +58,7 @@ pub struct AppState {
     pub query_slots: Arc<Semaphore>,
     pub tenant_queries: Arc<TenantLoad>,
     pub dummy_password_hash: Arc<str>,
+    pub visitor_salt: cookieless::Salt,
     rate: Arc<Mutex<RateWindow>>,
 }
 struct RateWindow {
@@ -191,6 +193,7 @@ impl AppState {
             query_slots: Arc::new(Semaphore::new(16)),
             tenant_queries: Arc::new(TenantLoad::new(4)),
             dummy_password_hash: dummy.into(),
+            visitor_salt: cookieless::Salt::default(),
             rate: Arc::new(Mutex::new(RateWindow {
                 since: Instant::now(),
                 buckets: HashMap::new(),
@@ -516,6 +519,13 @@ pub fn app(state: AppState) -> Router {
         .route("/owner/commercial/retry-mail", post(commercial::retry_mail))
         .route("/assets/app.css", get(dashboard::stylesheet))
         .route("/assets/landing.css", get(landing::stylesheet))
+        .route("/assets/landing-dashboard.webp", get(landing::screenshot))
+        .route("/assets/fonts/fraunces.woff2", get(landing::fraunces))
+        .route(
+            "/assets/fonts/fraunces-italic.woff2",
+            get(landing::fraunces_italic),
+        )
+        .route("/assets/fonts/outfit.woff2", get(landing::outfit))
         .route(
             "/vitals.js",
             get(|| async {
@@ -692,6 +702,12 @@ fn refusal(status: StatusCode, retry_after: &'static str, message: &'static str)
         .into_response()
 }
 
+/// Requests a minute from one of our own hosting servers. Each running site
+/// checks in every few seconds and forwards its store's orders, so this is
+/// room for a few thousand sites on a machine rather than a budget a visitor
+/// would ever meet.
+const PLATFORM_REQUESTS: u32 = 60_000;
+
 async fn guard(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let path = req.uri().path();
     // Liveness and protected metrics must remain available when PG is down.
@@ -732,8 +748,24 @@ async fn guard(State(state): State<AppState>, req: Request, next: Next) -> Respo
         || req.uri().path().starts_with("/owner/account/")
         || req.uri().path().starts_with("/account/")
         || req.uri().path().starts_with("/v1/account/");
+    let limit = if sensitive {
+        20
+    } else if state
+        .config
+        .platform_addresses
+        .iter()
+        .any(|net| net.contains(&ip))
+    {
+        PLATFORM_REQUESTS
+    } else {
+        600
+    };
     let limited = if state.operations.distributed {
-        match state.operations.edge(&state.store, ip, sensitive).await {
+        match state
+            .operations
+            .edge(&state.store, ip, sensitive, limit)
+            .await
+        {
             Ok(allowed) => !allowed,
             Err(_) => {
                 return refusal(
@@ -754,7 +786,7 @@ async fn guard(State(state): State<AppState>, req: Request, next: Next) -> Respo
         } else {
             let count = window.buckets.entry((ip, sensitive)).or_default();
             *count += 1;
-            *count > if sensitive { 20 } else { 600 }
+            *count > limit
         }
     };
     if limited {
@@ -809,7 +841,7 @@ async fn security_headers(State(state): State<AppState>, req: Request, next: Nex
     };
     let mut response = next.run(req).await;
     let h = response.headers_mut();
-    h.insert(header::CONTENT_SECURITY_POLICY, format!("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; form-action {form_action}; frame-ancestors 'none'; base-uri 'none'").parse().unwrap());
+    h.insert(header::CONTENT_SECURITY_POLICY, format!("default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; form-action {form_action}; frame-ancestors 'none'; base-uri 'none'").parse().unwrap());
     h.insert(header::X_CONTENT_TYPE_OPTIONS, "nosniff".parse().unwrap());
     h.insert(
         header::REFERRER_POLICY,

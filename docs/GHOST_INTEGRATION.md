@@ -11,7 +11,7 @@ websites. The optional three-repository test is outside the main workspace.
    it. Development permits localhost and managed `.localhost` origins.
 2. In Click's Workspace & settings, issue a **website integration** credential.
 3. In Vuuut Admin, Analytics → **Vuuut Click reports & connection**
-   (`/ghost/analytics/click/`), the site owner enters the Click origin, website
+   (`/vuuut/analytics/click/`), the site owner enters the Click origin, website
    UUID and integration credential. Connect validates the server, verifies the
    origin and registers the CMS's public signing keys before saving anything.
 4. The same page renders real overview, daily traffic, selected-post traffic, pages, sources,
@@ -29,7 +29,7 @@ Disconnect the old website before connecting another; queued records cannot be
 retargeted to an unrelated website. A failed remote disconnect remains visibly
 incomplete and can be retried.
 
-`web_analytics` controls tracker injection through `ghost_foot`. Only Click's
+`web_analytics` controls tracker injection through `vuuut_foot`. Only Click's
 public collection ID and server origin enter the theme context. Required
 consent is the default; the site's consent UI calls the existing
 `window.vuuutClick.consent(true)` API. Explicit anonymous mode is optional;
@@ -47,12 +47,27 @@ click-server native-platform vuuut-pro sites.example.com
 
 Only the token hash is stored. The suffix is the operator's explicit delegated
 DNS authority: exact host or dot-boundary subdomains can be verified on
-provisioning. An unrelated custom domain is **never** auto-verified. Registering
+provisioning. An unrelated custom domain is **not** verified by it. Registering
 again rotates the platform credential and revokes existing tenant keys/sessions;
 restart the hosting worker to reconcile all tenants at higher revisions. Run
 `click-server native-platform-disable vuuut-pro` to block provisioning,
 collection, new exchanges and existing native access immediately. This operator
 command does not erase data.
+
+Vuuut Pro only serves a custom domain after its owner proved it there, so asking
+for a second DNS record here proves nothing new. Register such a platform with
+
+```sh
+click-server native-platform vuuut-pro sites.example.com --trust-domains
+```
+
+and the domains it reports count as verified. Do this only for a platform you
+run yourself: its word is then enough to collect for any domain. It can also be
+switched in **Owner → Connections**.
+
+All sites of one server reach Click from one address. List it in
+`PLATFORM_ADDRESSES` (an address or a network, separated by commas), or the
+request budget of a single visitor applies to all of them together.
 
 Configure the hosting platform's private `pro.json` (or `PRO_CLICK__*` variables):
 
@@ -61,14 +76,18 @@ Configure the hosting platform's private `pro.json` (or `PRO_CLICK__*` variables
   "click": {
     "baseUrl": "https://click.example.com",
     "platformKey": "<private-operator-issued-platform-credential>",
-    "defaultPlan": "free",
-    "planMap": {"creator": "pro", "team": "pro", "business": "pro"},
-    "consentRequired": true
+    "defaultPlan": "pro",
+    "consentRequired": false
   }
 }
 ```
 
 No Click block means the service is optional and no remote requests occur.
+`defaultPlan` is the plan of Click that every site gets; `planMap` can give a
+hosting plan another one. `pro` allows a million events a month and keeps two
+years of reports. `consentRequired: false` counts without a cookie (see
+[TRACKER.md](TRACKER.md#counting-without-a-cookie)); with `true`, nothing is
+counted until the site's cookie banner says yes.
 Plans map explicitly to Click's existing entitlement catalogue; hosting payment
 providers never create analytics revenue from plan prices. Platform credentials
 stay in the hosting process; only website-scoped keys enter private tenant
@@ -77,7 +96,8 @@ stay in the hosting process; only website-scoped keys enter private tenant
 The hosting migrations add `click_sync` and transactional triggers for tenant
 status/name/plan and primary-domain changes. Traffic/usage touches do not
 continually rotate credentials. New sites synchronize after successful CMS
-setup, once their state is active. Restoration after terminal erasure creates a fresh mapping under a new persisted incarnation; the old tombstone and its erased data remain terminal. The CMS remembers its queue target and clears old-target records before activating the new mapping. Pending deletion pauses analytics throughout
+setup, once their state is active. Demo sites and staging copies are not
+registered: their visits are ours, not an audience. Restoration after terminal erasure creates a fresh mapping under a new persisted incarnation; the old tombstone and its erased data remain terminal. The CMS remembers its queue target and clears old-target records before activating the new mapping. Pending deletion pauses analytics throughout
 the grace period; actual deletion queues Click's durable whole-workspace erasure.
 A terminal mapping tombstone prevents an old retry from recreating an erased
 site. Suspension/rotation revoke old keys and delegated sessions.
@@ -93,7 +113,8 @@ Only the corresponding hashed key can authorize access.
 Retries persist attempts/backoff; twenty failed deliveries leave visible dead
 state. Per-site hosting controls provide retry, rotation, disconnect and
 reconnect. The site detail page shows sync state, applied/current revision and
-custom-domain verification instructions. A custom domain requires the exact
+custom-domain verification instructions. Unless the platform is trusted with
+domains, a custom domain requires the exact
 `_vuuut-click.<hostname>` TXT challenge; the worker retries DNS verification
 without losing the website mapping. Collection/report access remain blocked
 until verified. Local HTTP is confined to explicitly enabled development.
@@ -103,7 +124,10 @@ until verified. Local HTTP is confined to explicitly enabled development.
 The ordinary Vuuut identity token retains its original site audience. Click
 uses a separate RS256 assertion signed by the CMS's identity key, containing:
 
-- Exact registered issuer `<website-origin>/ghost/api/admin/`.
+- Exact registered issuer `<website-origin>/vuuut/api/admin/`, with the site's
+  folder before `/vuuut/` when it lives in one (`https://example.com/blog`).
+  `/ghost/api/admin/`, which a CMS from before December 2026 sends, is accepted
+  too. Any other path, or another origin, is refused.
 - Dedicated audience `<click-origin>/native/v1`.
 - Internal staff subject, explicit Owner/Administrator role and website UUID.
 - Issued/expiry times (CMS emits 60 seconds; receiver caps at 300), unique jti.
@@ -125,7 +149,7 @@ workspace suspension, disconnect and platform disable block further access.
 
 ## Native Admin reports
 
-`/ghost/analytics/click/` includes website traffic, daily traffic, pages, sources,
+`/vuuut/analytics/click/` includes website traffic, daily traffic, pages, sources,
 countries, devices, events and currency-separated net revenue. Member growth,
 subscription activations/cancellations and newsletter sent/open/click facts use
 `GET /v1/websites/{id}/native-report`; exact authoritative counts are independent
@@ -188,7 +212,7 @@ depends on where the three repositories are installed or moved.
 
 The bridge suite calls the actual hosting reconciler, CMS worker, JWT signer,
 Admin renderer, theme renderer and Click API/stores. CMS `click_outbox` tests
-run with SQLite or `GHOST_TEST_MYSQL_URL`; hosting has SQLite revision tests
+run with SQLite or `VUUUT_TEST_MYSQL_URL`; hosting has SQLite revision tests
 and `PRO_TEST_MYSQL_URL` migration/trigger tests. See CONTINUE.md for the latest
 completed results. No external public deployment, commercial release or
 independent security review is implied by these local integration checks.

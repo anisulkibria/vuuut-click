@@ -15,7 +15,7 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let mode = std::env::args().nth(1).unwrap_or_else(|| "serve".into());
     if matches!(mode.as_str(), "--help" | "-h" | "help") {
-        println!("Vuuut Click commands: serve | worker | migrate | drain-once | requeue-dead | seed-demo <email> | grant-owner <email> | native-platform <id> <suffix> | native-platform-disable <id> | commercial-check | commercial-mail-test | commercial-dns-test");
+        println!("Vuuut Click commands: serve | worker | migrate | drain-once | requeue-dead | seed-demo <email> | grant-owner <email> | owner-link <email> | native-platform <id> <suffix> [--trust-domains] | native-platform-disable <id> | commercial-check | commercial-mail-test | commercial-dns-test");
         println!("Load trusted private environment for service commands. Commercial payment validation requires Stripe test keys; mail probes require COMMERCIAL_TEST_EMAIL. See docs/COMMERCIAL_VALIDATION.md.");
         return Ok(());
     }
@@ -56,31 +56,27 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     if mode == "native-platform" {
-        let id = std::env::args().nth(2).ok_or_else(||anyhow::anyhow!("Usage: native-platform <id> <trusted-domain-suffix>; supply NATIVE_PLATFORM_TOKEN privately in the environment"))?;
-        let suffix = std::env::args()
-            .nth(3)
-            .ok_or_else(|| anyhow::anyhow!("Missing trusted domain suffix"))?
-            .to_ascii_lowercase();
+        const USAGE: &str = "Usage: native-platform <id> <hosting-domain-suffix> [--trust-domains]; supply NATIVE_PLATFORM_TOKEN privately in the environment";
+        let mut args = std::env::args().skip(2);
+        let (Some(id), Some(suffix)) = (args.next(), args.next()) else {
+            anyhow::bail!(USAGE);
+        };
+        let vouches = match args.next().as_deref() {
+            None => false,
+            Some("--trust-domains") => true,
+            Some(_) => anyhow::bail!(USAGE),
+        };
         let token = std::env::var("NATIVE_PLATFORM_TOKEN")?;
-        anyhow::ensure!(
-            !id.is_empty()
-                && id.len() <= 100
-                && token.len() >= 32
-                && token.len() <= 256
-                && !suffix.is_empty()
-                && suffix.len() <= 253
-                && suffix
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b".-".contains(&c)),
-            "Invalid platform registration"
-        );
         let mut tx = store.pg.begin().await?;
-        sqlx::query("INSERT INTO native_platforms(id,token_hash,domain_suffix) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET token_hash=EXCLUDED.token_hash,domain_suffix=EXCLUDED.domain_suffix,active=true")
-            .bind(&id).bind(click_core::digest(&token)).bind(&suffix).execute(&mut *tx).await?;
-        // Platform rotation invalidates all previous tenant credentials. A
-        // replay under the new platform token must use a higher revision.
-        sqlx::query("UPDATE api_keys SET revoked_at=now() WHERE website_id IN (SELECT website_id FROM integration_mappings WHERE platform_id=$1) AND revoked_at IS NULL").bind(&id).execute(&mut *tx).await?;
-        sqlx::query("DELETE FROM native_sessions WHERE website_id IN (SELECT website_id FROM integration_mappings WHERE platform_id=$1)").bind(&id).execute(&mut *tx).await?;
+        click_server::native::register_platform(
+            &mut tx,
+            &id,
+            &suffix.to_ascii_lowercase(),
+            &token,
+            vouches,
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!(e.message))?;
         tx.commit().await?;
         tracing::info!(platform_id=%id,"native platform registered; credentials were not logged");
         return Ok(());
@@ -215,6 +211,18 @@ async fn main() -> anyhow::Result<()> {
             .await?;
         tx.commit().await?;
         tracing::info!(user_id=%id,"platform owner granted; use /owner/signin");
+        return Ok(());
+    }
+    if mode == "owner-link" {
+        let email = std::env::args()
+            .nth(2)
+            .ok_or_else(|| anyhow::anyhow!("Usage: click-server owner-link <email>"))?;
+        let link = click_server::owner_security::access_link(&store, &config.public_url, &email)
+            .await
+            .map_err(|e| anyhow::anyhow!(e.message))?;
+        println!(
+            "Open this link within 24 hours to choose the owner password. It works once.\n{link}"
+        );
         return Ok(());
     }
     if mode == "drain-once" {

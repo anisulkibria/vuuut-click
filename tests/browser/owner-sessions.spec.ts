@@ -7,7 +7,7 @@ test('owner and user log in and out independently in the same browser',async({pa
  const created=await request.post('/v1/auth/register',{headers:{Origin:baseURL!},data:{email:owner,password,organization:'Owner session test'}});
  expect(created.status()).toBe(200);
  // Only the operator CLI can grant platform access. The public signup API cannot.
- execFileSync('target/debug/click-server',['grant-owner',owner],{env:process.env,stdio:'pipe'});
+ execFileSync(process.env.CLICK_SERVER_BIN||'target/debug/click-server',['grant-owner',owner],{env:process.env,stdio:'pipe'});
  const customer=await page.request.post('/v1/auth/register',{headers:{Origin:baseURL!},data:{email:user,password,organization:'Customer session test'}});
  expect(customer.status()).toBe(200);
  await page.goto('/websites');await expect(page.locator('.email')).toHaveText(user);
@@ -16,22 +16,22 @@ test('owner and user log in and out independently in the same browser',async({pa
  await ownerTab.getByLabel('Password',{exact:true}).fill(password);
  await ownerTab.getByRole('button',{name:'Sign in as owner',exact:true}).click();
  await expect(ownerTab).toHaveURL(/\/owner\/dashboard$/);
- await expect(ownerTab.getByRole('heading',{name:'Your platform at a glance.'})).toBeVisible();
+ await expect(ownerTab.getByRole('heading',{name:'Overview'})).toBeVisible();
  await expect(ownerTab.locator('.email')).toHaveText(owner);
  const publicHome=await context.newPage();const publicResponse=await publicHome.goto('/');
- expect(publicResponse?.status()).toBe(200);await expect(publicHome.getByRole('heading',{level:1})).toContainText('Behind every');
+ expect(publicResponse?.status()).toBe(200);await expect(publicHome.getByRole('heading',{level:1})).toContainText('Analytics for your Vuuut site');
  expect((await page.request.get('/v1/me')).status()).toBe(200);expect((await ownerTab.request.get('/owner/v1/me')).status()).toBe(200);await publicHome.close();
 
  const sidebar=ownerTab.locator('.sidebar');await expect(sidebar).toBeVisible();
  for (const [label,path,heading] of [
-  ['Overview','dashboard','Your platform at a glance.'],
-  ['Workspaces','workspaces','A home for every customer.'],
-  ['Users','users','The people behind your platform.'],
-  ['Websites','websites','Every connected corner of the web.'],
-  ['Subscriptions','subscriptions','Plans and usage, in one place.'],
-  ['Event delivery','delivery','Keep the insights flowing.'],
-  ['Audit log','audit','A record of what changed.'],
-  ['Connections','connections','Connect your services.']
+  ['Overview','dashboard','Overview'],
+  ['Workspaces','workspaces','Workspaces'],
+  ['Users','users','Users'],
+  ['Websites','websites','Websites'],
+  ['Subscriptions','subscriptions','Subscriptions'],
+  ['Event delivery','delivery','Event delivery'],
+  ['Audit log','audit','Audit log'],
+  ['Connections','connections','Connections']
  ]) {
   await sidebar.getByRole('link',{name:label,exact:true}).click();
   await expect(ownerTab).toHaveURL(new RegExp('/owner/'+path+'$'));
@@ -70,7 +70,7 @@ test('owner and user log in and out independently in the same browser',async({pa
  await ownerTab.reload();await expect(ownerTab.locator('.email')).toHaveText(owner);
  expect((await page.request.get('/v1/me')).status()).toBe(401);
  const ownerPublicHome=await context.newPage();expect((await ownerPublicHome.goto('/'))?.status()).toBe(200);
- await expect(ownerPublicHome.getByRole('heading',{level:1})).toContainText('Behind every');
+ await expect(ownerPublicHome.getByRole('heading',{level:1})).toContainText('Analytics for your Vuuut site');
  expect((await ownerTab.request.get('/owner/v1/me')).status()).toBe(200);await ownerPublicHome.close();
 
  await page.getByLabel('Email address').fill(owner);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();

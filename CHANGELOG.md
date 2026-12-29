@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-29 — Companion of Vuuut Pro
+
+Fixed
+
+- No current CMS could connect: Click only accepted staff assertions issued by `/ghost/api/admin/`, and the CMS signs as `/vuuut/api/admin/` since its rename. Both are accepted, also below a folder (`https://example.com/blog/…`).
+- Without a cookie, every page counted as a new visitor and every visit as a bounce. The server now recognises a visitor within one day, with a random key that is deleted when the day ends. Nothing is stored in the browser.
+- Custom domains already proved at the hosting platform needed a second DNS record at Click. A platform can be registered with `--trust-domains`.
+- All sites of one server shared the request budget of a single visitor. `PLATFORM_ADDRESSES` lists such servers.
+- Country-file updates could not be recorded, because the database refused the name of the check.
+- Pages asked for a favicon that did not exist, and owner directories had the same heading twice.
+
+Changed
+
+- Countries work without an account: `GEOIP_SOURCE=dbip` fetches DB-IP's free file weekly and shows its credit. MaxMind remains the alternative.
+- `SIGNUPS=closed` for an installation that only serves one platform, and `click-server owner-link <email>` to make its owner without a mail service.
+- The `pro` plan keeps two years of reports instead of 90 days, and sites of a platform get the full period of their plan.
+- Crawlers and link previews that say what they are are no longer counted.
+- The homepage and the wording of the dashboards are plainer; the homepage leads to Vuuut Pro while sign-ups are closed.
+- `deploy/server` installs and updates Click on one Linux server without containers, with a nightly local backup.
+- The suite that runs Click, the CMS and Vuuut Pro together works again with today's names of both.
+
 ## Priority 6 — release packaging (2026-11-10)
 
 - Versioned npm/Rust SDK packages, TypeScript declarations and verified package consumers; browser/vitals license notices and install guides.

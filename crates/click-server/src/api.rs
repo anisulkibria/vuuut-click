@@ -26,7 +26,7 @@ pub async fn ready(State(state): State<AppState>) -> AppResult<&'static str> {
     if state.config.require_geoip && !state.geoip_service().available() {
         return Err(ApiError {
             status: StatusCode::SERVICE_UNAVAILABLE,
-            message: "Connect MaxMind in the owner console before collecting analytics",
+            message: "Choose a country database in the owner console before collecting analytics",
         });
     }
     Ok("ready")
@@ -311,6 +311,10 @@ pub async fn breakdown(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Batch {
+    /// The tracker keeps nothing in this browser, so its identifiers last only
+    /// as long as the page. See [`crate::cookieless`].
+    #[serde(default)]
+    pub cookieless: bool,
     pub events: Vec<BrowserEvent>,
 }
 async fn collection_site(s: &AppState, h: &HeaderMap, token: &str) -> AppResult<Website> {
@@ -379,18 +383,21 @@ pub async fn collect(
     if batch.events.is_empty() || batch.events.len() > 50 {
         return Err(ApiError::bad("A batch must contain 1–50 events"));
     }
-    if h.get("dnt").is_some_and(|v| v == "1") || h.get("sec-gpc").is_some_and(|v| v == "1") {
+    let agent = h
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if h.get("dnt").is_some_and(|v| v == "1")
+        || h.get("sec-gpc").is_some_and(|v| v == "1")
+        || crate::cookieless::automated(agent)
+    {
         return Ok(collection_response(
             &site,
             StatusCode::ACCEPTED,
             json!({"accepted":0,"duplicates":0,"ignored":true}),
         ));
     }
-    let agent = h
-        .get(header::USER_AGENT)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    let events = batch
+    let mut events = batch
         .events
         .into_iter()
         .map(|e| {
@@ -407,6 +414,10 @@ pub async fn collect(
     s.operations
         .collection(&s.store, site.organization_id, events.len())
         .await?;
+    if batch.cookieless {
+        crate::cookieless::identify(&s.visitor_salt, &s.store, &site, ip, agent, &mut events)
+            .await?;
+    }
     let result = s
         .store
         .accept(&site, events, &country, agent)

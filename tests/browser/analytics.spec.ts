@@ -5,10 +5,10 @@ test('real browser tracker, Rust dashboard, goals, theme, mobile and logout',asy
  await page.getByLabel('Workspace name').fill('Browser test studio');
  await page.getByLabel('Email address').fill(`browser-${Date.now()}@test.example`);
  await page.getByLabel('Password',{exact:true}).fill('correct-horse-battery-staple');
- await page.getByRole('button',{name:'Create your workspace'}).click();
+ await page.getByRole('button',{name:'Create workspace'}).click();
  await expect(page).toHaveURL(/\/websites$/);
  const publicHome=await page.context().newPage();const publicResponse=await publicHome.goto('/');
- expect(publicResponse?.status()).toBe(200);await expect(publicHome.getByRole('heading',{level:1})).toContainText('Behind every');
+ expect(publicResponse?.status()).toBe(200);await expect(publicHome.getByRole('heading',{level:1})).toContainText('Analytics for your Vuuut site');
  expect((await page.request.get('/v1/me')).status()).toBe(200);await publicHome.close();
 
  await page.getByLabel('Website name').fill('Browser test publication');
@@ -23,7 +23,7 @@ test('real browser tracker, Rust dashboard, goals, theme, mobile and logout',asy
  await page.evaluate(async()=>{window.vuuutClick!.track('newsletter_signup');await window.vuuutClick!.flush();});
  await expect.poll(async()=>{const r=await page.request.get(`/v1/websites/${website.id}/overview`);return(await r.json()).pageviews;},{timeout:15000}).toBe(1);
  await page.goto(`/dashboard?site=${website.id}`);
- await expect(page.getByRole('heading',{name:'The bigger picture.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible();
  await expect(page.getByText('Unknown country',{exact:true})).toBeVisible();
  await expect(page.locator('.metric').filter({hasText:'Page views'}).locator('strong')).toHaveText('1');
  await page.screenshot({path:'test-results/dashboard-desktop.png',fullPage:true});
@@ -96,4 +96,22 @@ test('required consent and DNT suppress collection; SPA navigation creates real 
  await page.evaluate(async()=>{Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true});(window as any).testTracker.track('blocked');await(window as any).testTracker.flush();});
  const events=await(await page.request.get(`/v1/websites/${site.id}/breakdown/events`)).json();expect(events).toEqual([]);
  await page.evaluate(()=>{(window as any).testTracker.consent(false);(window as any).testTracker.destroy();});
+});
+
+test('without consent nothing is kept in the browser and a reader of three pages is one visitor',async({page,baseURL,context})=>{
+ const email=`cookieless-${Date.now()}@test.example`;
+ await page.request.post('/v1/auth/register',{headers:{Origin:baseURL!},data:{email,password:'correct-horse-battery-staple'}});
+ const orgs=await(await page.request.get('/v1/organizations')).json();
+ const site=await(await page.request.post('/v1/websites',{headers:{Origin:baseURL!},data:{organization_id:orgs[0].id,name:'Cookieless site',origin:baseURL}})).json();
+ const before=(await context.cookies()).map(c=>c.name).sort();
+ // The playground installs the tracker the way a site on Vuuut Pro does.
+ for(const path of ['','/about','']){
+  const collected=page.waitForResponse(r=>r.url().includes('/v1/collect/')&&r.request().method()==='POST');
+  await page.goto(`/playground/${site.collection_id}${path}`);
+  const response=await collected;expect(response.status()).toBe(202);
+  expect(JSON.parse(response.request().postData()!).cookieless).toBe(true);
+ }
+ expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length,window.vuuutClick!.identity()])).toEqual([0,0,null]);
+ expect((await context.cookies()).map(c=>c.name).sort()).toEqual(before);
+ await expect.poll(async()=>{const o=await(await page.request.get(`/v1/websites/${site.id}/overview`)).json();return [o.pageviews,o.visitors,o.sessions];},{timeout:15000}).toEqual([3,1,1]);
 });

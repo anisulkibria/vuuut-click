@@ -77,6 +77,71 @@ fn origin(raw: &str, local: bool) -> AppResult<url::Url> {
     }
     Ok(u)
 }
+/// Register a hosting platform, or give an existing one a new credential.
+/// `vouches` lets it bring customers' own domains without a second DNS check,
+/// which is only right for a platform that proves them itself. A new
+/// credential invalidates every tenant's; the platform hands out fresh ones
+/// with its next, higher revision.
+pub async fn register_platform(
+    tx: &mut sqlx::PgConnection,
+    id: &str,
+    suffix: &str,
+    token: &str,
+    vouches: bool,
+) -> AppResult<()> {
+    if id.is_empty()
+        || id.len() > 100
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        || !(32..=256).contains(&token.len())
+        || token.bytes().any(|b| b.is_ascii_control())
+        || suffix.len() > 253
+        || !suffix.contains('.')
+        || suffix.split('.').any(|label| {
+            label.is_empty()
+                || label.len() > 63
+                || label.starts_with('-')
+                || label.ends_with('-')
+                || !label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    {
+        return Err(ApiError::bad("Use a platform ID, exact hosting domain suffix and 32–256 character private credential"));
+    }
+    sqlx::query("INSERT INTO native_platforms(id,token_hash,domain_suffix,trusts_domains) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO UPDATE SET token_hash=EXCLUDED.token_hash,domain_suffix=EXCLUDED.domain_suffix,trusts_domains=EXCLUDED.trusts_domains,active=true").bind(id).bind(digest(token)).bind(suffix).bind(vouches).execute(&mut *tx).await?;
+    sqlx::query("UPDATE api_keys SET revoked_at=now() WHERE website_id IN (SELECT website_id FROM integration_mappings WHERE platform_id=$1) AND revoked_at IS NULL").bind(id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM native_sessions WHERE website_id IN (SELECT website_id FROM integration_mappings WHERE platform_id=$1)").bind(id).execute(&mut *tx).await?;
+    Ok(())
+}
+/// The staff issuer a CMS on this origin may use: its own admin API and
+/// nothing else. A website that lives in a folder of another website
+/// (`https://example.com/blog`) signs with that folder in its address, and
+/// sites from before the rename to Vuuut still sign as `/ghost/api/admin/`.
+fn staff_issuer(origin: &str, issuer: &str) -> bool {
+    let Some(rest) = issuer.strip_prefix(origin) else {
+        return false;
+    };
+    let Some(folder) = ["/vuuut/api/admin/", "/ghost/api/admin/"]
+        .iter()
+        .find_map(|admin| rest.strip_suffix(admin))
+    else {
+        return false;
+    };
+    // `origin` ends at its host or port, so what follows has to open a path:
+    // anything else is a longer host name that merely begins the same way.
+    issuer.len() <= 500
+        && (folder.is_empty()
+            || folder.strip_prefix('/').is_some_and(|path| {
+                path.split('/').all(|part| {
+                    !matches!(part, "" | "." | "..")
+                        && part
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"-_.~".contains(&b))
+                })
+            }))
+}
 fn derived_key(platform_token: &str, website: Uuid, revision: i64) -> String {
     let mut mac = Hmac::<Sha256>::new_from_slice(platform_token.as_bytes()).expect("HMAC key");
     mac.update(format!("vuuut-click/native/v1/{website}/{revision}").as_bytes());
@@ -125,8 +190,8 @@ async fn provision(
     let canonical = u.origin().ascii_serialization();
     let fingerprint = digest(&serde_json::to_string(&b).map_err(ApiError::internal)?);
     let mut tx = s.store.pg.begin().await?;
-    let (platform, suffix): (String, String) = sqlx::query_as(
-        "SELECT id,domain_suffix FROM native_platforms WHERE token_hash=$1 AND active FOR UPDATE",
+    let (platform, suffix, vouches): (String, String, bool) = sqlx::query_as(
+        "SELECT id,domain_suffix,trusts_domains FROM native_platforms WHERE token_hash=$1 AND active FOR UPDATE",
     )
     .bind(digest(token))
     .fetch_optional(&mut *tx)
@@ -178,9 +243,9 @@ async fn provision(
             .await?;
         sqlx::query("INSERT INTO subscriptions(organization_id,plan_id,provider,status) VALUES($1,$2,'native','active')").bind(org).bind(&b.plan_id).execute(&mut *tx).await?;
         let host = u.host_str().unwrap_or_default();
-        let trusted = host == suffix || host.ends_with(&format!(".{suffix}"));
-        sqlx::query("INSERT INTO websites(id,organization_id,name,origin,collection_id,verification_token,verified_at) VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now() ELSE NULL END)")
-            .bind(id).bind(org).bind(b.name.trim()).bind(&canonical).bind(format!("vc_{}",auth::secret())).bind(auth::secret()).bind(trusted).execute(&mut *tx).await?;
+        let trusted = vouches || host == suffix || host.ends_with(&format!(".{suffix}"));
+        sqlx::query("INSERT INTO websites(id,organization_id,name,origin,collection_id,verification_token,verified_at,retention_days) VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now() ELSE NULL END,(SELECT retention_days FROM plans WHERE id=$8))")
+            .bind(id).bind(org).bind(b.name.trim()).bind(&canonical).bind(format!("vc_{}",auth::secret())).bind(auth::secret()).bind(trusted).bind(&b.plan_id).execute(&mut *tx).await?;
         sqlx::query(
             "INSERT INTO integration_mappings(platform_id,tenant_id,website_id) VALUES($1,$2,$3)",
         )
@@ -209,9 +274,9 @@ async fn provision(
         revoke(&mut tx, id).await?;
         sqlx::query("UPDATE api_keys SET revoked_at=now() WHERE website_id=$1 AND label='Native connector' AND revoked_at IS NULL").bind(id).execute(&mut *tx).await?;
         let host = u.host_str().unwrap_or_default();
-        let trusted = host == suffix || host.ends_with(&format!(".{suffix}"));
-        sqlx::query("UPDATE websites SET name=$2,origin=$3,verified_at=CASE WHEN origin=$3 THEN verified_at WHEN $4 THEN now() ELSE NULL END,verification_token=CASE WHEN origin=$3 THEN verification_token ELSE $5 END,active=$6 WHERE id=$1")
-            .bind(id).bind(b.name.trim()).bind(&canonical).bind(trusted).bind(auth::secret()).bind(b.state=="active").execute(&mut *tx).await?;
+        let trusted = vouches || host == suffix || host.ends_with(&format!(".{suffix}"));
+        sqlx::query("UPDATE websites SET name=$2,origin=$3,verified_at=CASE WHEN origin=$3 AND verified_at IS NOT NULL THEN verified_at WHEN $4 THEN now() ELSE NULL END,verification_token=CASE WHEN origin=$3 THEN verification_token ELSE $5 END,active=$6,retention_days=(SELECT retention_days FROM plans WHERE id=$7) WHERE id=$1")
+            .bind(id).bind(b.name.trim()).bind(&canonical).bind(trusted).bind(auth::secret()).bind(b.state=="active").bind(&b.plan_id).execute(&mut *tx).await?;
         sqlx::query("UPDATE subscriptions SET plan_id=$2,status=$3 WHERE organization_id=$1 AND provider='native'")
             .bind(org).bind(&b.plan_id).bind(if b.state=="active" {"active"} else {"suspended"}).execute(&mut *tx).await?;
         if b.state != "deleted" {
@@ -383,7 +448,7 @@ async fn connect(
     let jwks = serde_json::to_value(validate_keys(&b.jwks)?).map_err(ApiError::internal)?;
     let mut tx = s.store.pg.begin().await?;
     let (site, key) = lock_connector(&s, &mut tx, &h, id).await?;
-    if b.issuer != format!("{}/ghost/api/admin/", site.origin) || site.verified_at.is_none() {
+    if !staff_issuer(&site.origin, &b.issuer) || site.verified_at.is_none() {
         return Err(ApiError::forbidden(
             "Verify the website origin before connecting its staff issuer",
         ));
@@ -431,7 +496,7 @@ async fn exchange(
     let (site, key) = lock_connector(&s, &mut tx, &h, id).await?;
     let (issuer,jwks,generation):(String,Value,i64)=sqlx::query_as("SELECT issuer,jwks,generation FROM native_connections WHERE website_id=$1 AND key_id=$2 AND connected FOR UPDATE")
         .bind(id).bind(key).fetch_optional(&mut *tx).await?.ok_or_else(ApiError::unauthorized)?;
-    if site.verified_at.is_none() || issuer != format!("{}/ghost/api/admin/", site.origin) {
+    if site.verified_at.is_none() || !staff_issuer(&site.origin, &issuer) {
         return Err(ApiError::unauthorized());
     }
     let header = jsonwebtoken::decode_header(&b.token).map_err(|_| ApiError::unauthorized())?;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined, headless: true });
 try {
   const context = await browser.newContext({viewport: {width: 1440, height: 1050}});
-  await context.addCookies([{name:'ghost-admin-api-session',value:process.env.NATIVE_TEST_COOKIE,url:process.env.NATIVE_TEST_CMS}]);
+  await context.addCookies([{name:'vuuut-admin-session',value:process.env.NATIVE_TEST_COOKIE,url:process.env.NATIVE_TEST_CMS}]);
   const page = await context.newPage();
   await page.route('**/*',route => {
     const u = new URL(route.request().url());
@@ -21,7 +21,7 @@ try {
     await page.evaluate(async () => {window.vuuutClick.consent(true);window.vuuutClick.track('native_browser_proof');await window.vuuutClick.flush();});
     await response;
   } else {
-    await page.goto(`${process.env.NATIVE_TEST_CMS}/ghost/analytics/click/`,{waitUntil:'networkidle'});
+    await page.goto(`${process.env.NATIVE_TEST_CMS}/vuuut/analytics/click/`,{waitUntil:'networkidle'});
     await page.getByRole('heading',{name:'Vuuut Click',exact:true}).waitFor();
     assert.match(await page.locator('body').innerText(),/native_browser_proof/);
     assert.match(await page.locator('body').innerText(),/Pageviews/);
@@ -45,7 +45,7 @@ try {
     await page.getByRole('button',{name:'Test connection',exact:true}).click();
     await page.getByRole('status').filter({hasText:'Connection updated'}).waitFor();
     for (const [view,heading] of [['content','Website content and engagement'],['retention','Weekly visitor retention'],['campaigns','Campaign costs and returns'],['performance','Web Vitals period comparison'],['newsletters','Newsletter editions']]) {
-      await page.goto(`${process.env.NATIVE_TEST_CMS}/ghost/analytics/click/?view=${view}`,{waitUntil:'networkidle'});
+      await page.goto(`${process.env.NATIVE_TEST_CMS}/vuuut/analytics/click/?view=${view}`,{waitUntil:'networkidle'});
       await page.getByRole('heading',{name:heading,exact:true}).waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),`native ${view} fits a phone`);
       if (view === 'campaigns') {
@@ -54,7 +54,7 @@ try {
       }
       await page.screenshot({path:`${directory}/native-${view}-mobile.png`,fullPage:true});
     }
-    await page.goto(`${process.env.NATIVE_TEST_CMS}/ghost/analytics/click/`,{waitUntil:'networkidle'});
+    await page.goto(`${process.env.NATIVE_TEST_CMS}/vuuut/analytics/click/`,{waitUntil:'networkidle'});
     const preferences=page.locator('section').filter({has:page.getByRole('heading',{name:'Measurement preferences',exact:true})});
     await preferences.getByLabel('Require visitor consent',{exact:true}).check();await preferences.getByLabel('Measure visible time and scroll depth',{exact:true}).check();await preferences.getByLabel('Use persistent visitor IDs after consent',{exact:true}).check();
     await preferences.getByRole('button',{name:'Save measurement preferences',exact:true}).click();await page.getByRole('status').filter({hasText:'Measurement preferences saved'}).waitFor();

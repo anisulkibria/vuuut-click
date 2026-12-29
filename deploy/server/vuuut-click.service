@@ -1,0 +1,28 @@
+[Unit]
+Description=Vuuut Click
+After=network-online.target postgresql.service vuuut-click-events.service
+Wants=network-online.target postgresql.service vuuut-click-events.service
+
+[Service]
+User=vuuut-click
+Group=vuuut-click
+WorkingDirectory=/var/lib/vuuut-click
+EnvironmentFile=/etc/vuuut-click/click.env
+ExecStart=/opt/vuuut-click/bin/click-server serve
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+MemoryMax=512M
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/vuuut-click
+
+[Install]
+WantedBy=multi-user.target

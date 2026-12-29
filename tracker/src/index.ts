@@ -1,9 +1,16 @@
-/** Vuuut Click browser SDK. No form values, arbitrary query strings, fingerprinting or third-party storage. */
+/**
+ * Vuuut Click browser SDK. No form values, arbitrary query strings or third-party storage.
+ *
+ * With `consent: 'anonymous'` nothing at all is kept in the browser. Batches are marked cookieless and
+ * the server counts readers with a daily random key it then deletes; see docs/TRACKER.md.
+ */
 type Engagement = {duration_ms:number;scroll_percent:number};
 type Event = { engagement?: Engagement; occurred_at_ms: number; vital?: {name:string;value:number;id?:string}; event_id: string; session_id: string; visitor_id?: string; name: string; url: string; referrer: string; utm_source: string; utm_medium: string; utm_campaign: string };
 type Options = { endpoint: string; consent?: 'required' | 'anonymous'; identity?: 'session' | 'persistent'; engagement?: boolean };
 export function createTracker(options: Options) {
-  let allowed = options.consent === 'anonymous';
+  const cookieless = options.consent === 'anonymous';
+  let allowed = cookieless;
+  const encode = (events: Event[]) => JSON.stringify(cookieless ? {cookieless,events} : {events});
   let queue: Event[] = [];
   let inFlight: Promise<void> | undefined;
   let activeCount = 0;
@@ -26,7 +33,7 @@ export function createTracker(options: Options) {
     if (Date.now() - lastSeen > 30 * 60 * 1000) session = crypto.randomUUID();
     lastSeen = Date.now();
     let visitor: string | undefined;
-    if (options.consent !== 'anonymous') {
+    if (!cookieless) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(key) || 'null') as { id: string; seen: number } | null;
         if (saved && /^[0-9a-f-]{36}$/.test(saved.id) && Date.now() - saved.seen < 30 * 60 * 1000) session = saved.id as typeof session;
@@ -79,14 +86,14 @@ export function createTracker(options: Options) {
   const flush = async (beacon = false): Promise<void> => {
     if (!allowed || privacy()) { queue = []; return; }
     if (beacon && queue.length && navigator.sendBeacon) {
-      let batch = queue.slice(0,50), payload = JSON.stringify({events:batch});
-      while (batch.length > 1 && new TextEncoder().encode(payload).length > 60000) { batch = batch.slice(0,Math.ceil(batch.length/2)); payload = JSON.stringify({events:batch}); }
+      let batch = queue.slice(0,50), payload = encode(batch);
+      while (batch.length > 1 && new TextEncoder().encode(payload).length > 60000) { batch = batch.slice(0,Math.ceil(batch.length/2)); payload = encode(batch); }
       if (navigator.sendBeacon(options.endpoint,new Blob([payload],{type:'text/plain'}))) {queue.splice(0,batch.length);return;}
     }
     if (inFlight) {await inFlight; return flush();}
     if (!queue.length || Date.now() < nextAttempt) return;
-    let size = Math.min(50,queue.length), payload = JSON.stringify({events:queue.slice(0,size)});
-    while (size > 1 && new TextEncoder().encode(payload).length > 60000) {size = Math.ceil(size/2);payload = JSON.stringify({events:queue.slice(0,size)});}
+    let size = Math.min(50,queue.length), payload = encode(queue.slice(0,size));
+    while (size > 1 && new TextEncoder().encode(payload).length > 60000) {size = Math.ceil(size/2);payload = encode(queue.slice(0,size));}
     const batch = queue.splice(0,size), epoch = consentEpoch;
     activeCount = batch.length;
     inFlight = (async () => {
@@ -124,7 +131,8 @@ export function createTracker(options: Options) {
   return {
     track, flush,
     trackVital(name: string, value: number, id?:string, page?:string) { track('web_vital', {name,value,id}, page); void flush(true); },
-    identity() { return allowed && !privacy() ? { ...identity() } : null; },
+    /** For joining a later server event to this visit. Null when cookieless: the browser knows no lasting identifier. */
+    identity() { return allowed && !cookieless && !privacy() ? { ...identity() } : null; },
     consent(value: boolean) { if (allowed && value) return; allowed = value; measuredAt = performance.now(); wasVisible = document.visibilityState === 'visible'; depth=0; sentDepth=0; if (!value) { consentEpoch += 1; attempts=0;nextAttempt=0;queue = []; clearStorage(); session = crypto.randomUUID(); lastPath = ''; measuredPage=''; } else page(); },
     destroy() { consentEpoch += 1; allowed=false; clearInterval(timer); if (engagementTimer !== undefined) clearInterval(engagementTimer); document.removeEventListener('visibilitychange',hide); removeEventListener('scroll',recordDepth); removeEventListener('pagehide',leave); removeEventListener('popstate',page); if (history.pushState === pushState) history.pushState = originals.pushState; if (history.replaceState === replaceState) history.replaceState = originals.replaceState; queue = []; }
   };

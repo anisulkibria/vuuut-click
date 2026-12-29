@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Run one SQL statement on the events, without putting the password in the
+# list of processes.
+set -euo pipefail
+[[ $EUID -eq 0 ]] || { echo 'Run this as root.' >&2; exit 1; }
+password=$(sed -n 's/^CLICKHOUSE_PASSWORD=//p' /etc/vuuut-click/click.env)
+curl -fsS --max-time 900 -K - --data-binary "${1:?Give one SQL statement}" http://127.0.0.1:8123/ <<CURL
+header = "X-ClickHouse-User: click"
+header = "X-ClickHouse-Key: $password"
+CURL
