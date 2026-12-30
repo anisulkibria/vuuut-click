@@ -1,4 +1,5 @@
 //! Shared contracts. The collection token is public; it never grants query access.
+pub mod countries;
 pub mod totp;
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};

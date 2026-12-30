@@ -7,6 +7,7 @@ use axum::{
     Form,
 };
 use chrono::{Duration, Utc};
+use click_core::countries::country_label;
 use click_store::{Breakdown, Dimension, Website};
 use serde::Deserialize;
 use uuid::Uuid;
@@ -442,8 +443,8 @@ pub async fn overview(
         };
         let value = leading
             .map(|r| {
-                if matches!(dim, Dimension::Countries) && r.label == "ZZ" {
-                    "Unknown country".into()
+                if matches!(dim, Dimension::Countries) {
+                    country_label(&r.label).to_owned()
                 } else if r.label.is_empty() {
                     if matches!(dim, Dimension::Referrers) {
                         "Direct / internal".into()
@@ -692,11 +693,7 @@ fn breakdown_panel(title: &str, label: &str, rows: &[Breakdown], countries: bool
     let mut body = String::new();
     for r in rows {
         let name = if countries {
-            if r.label == "ZZ" {
-                "Unknown country".into()
-            } else {
-                r.label.clone()
-            }
+            country_label(&r.label).to_owned()
         } else if r.label.is_empty() {
             if label == "Source" {
                 "Direct / internal".into()

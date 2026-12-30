@@ -212,7 +212,8 @@ async fn real_event_pipeline_is_durable_deduplicated_and_tenant_isolated() {
         .json()
         .await
         .unwrap();
-    assert_eq!(countries[0]["label"], "GB");
+    assert_eq!(countries[0]["label"], "United Kingdom");
+    assert_eq!(countries[0]["code"], "GB");
     assert_eq!(countries[0]["count"], 1);
     let html = owner
         .get(format!("{base}/dashboard?site={id}"))
@@ -223,7 +224,7 @@ async fn real_event_pipeline_is_durable_deduplicated_and_tenant_isolated() {
         .await
         .unwrap();
     assert!(html.contains("<h1>Overview</h1>"));
-    assert!(html.contains("GB"));
+    assert!(html.contains("United Kingdom") && !html.contains(">GB<"));
     assert!(html.contains("/post"));
     assert!(!html.contains("do-not-store"));
     assert_eq!(

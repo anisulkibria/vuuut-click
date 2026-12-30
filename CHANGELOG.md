@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30
+
+- Countries are shown by their full name instead of a two-letter code: in Click's own reports, in sessions, in revenue by country, and in the reports inside a site's dashboard. The breakdown API gives the name as `label` and the code as `code`.
+
 ## 2026-12-29 — Companion of Vuuut Pro
 
 Fixed

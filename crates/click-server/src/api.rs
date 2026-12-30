@@ -6,7 +6,7 @@ use axum::{
     Json,
 };
 use chrono::{Duration, Utc};
-use click_core::{BrowserEvent, Role};
+use click_core::{countries::country_label, BrowserEvent, Role};
 use click_store::{AcceptError, Dimension, Overview, Website};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -297,16 +297,47 @@ pub async fn overview(
     let (a, b) = range(&p)?;
     Ok(Json(s.store.overview(&site, a, b).await?))
 }
+/// One row of a breakdown, ready to show.
+#[derive(Serialize)]
+pub struct BreakdownRow {
+    label: String,
+    /// The country as it is stored, beside its name. Only on countries.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    code: Option<String>,
+    count: u64,
+}
 pub async fn breakdown(
     State(s): State<AppState>,
     h: HeaderMap,
     Path((id, d)): Path<(Uuid, String)>,
     Query(p): Query<Period>,
-) -> AppResult<Json<Vec<click_store::Breakdown>>> {
+) -> AppResult<Json<Vec<BreakdownRow>>> {
     let (site, _, _queries) = auth::authorize_report(&s, &h, id).await?;
     let dimension = Dimension::parse(&d).ok_or_else(ApiError::not_found)?;
     let (a, b) = range(&p)?;
-    Ok(Json(s.store.breakdown(&site, dimension, a, b).await?))
+    let countries = matches!(dimension, Dimension::Countries);
+    let rows = s.store.breakdown(&site, dimension, a, b).await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| {
+                let count = row.count;
+                if countries {
+                    let label = country_label(&row.label).to_owned();
+                    BreakdownRow {
+                        label,
+                        code: Some(row.label),
+                        count,
+                    }
+                } else {
+                    BreakdownRow {
+                        label: row.label,
+                        code: None,
+                        count,
+                    }
+                }
+            })
+            .collect(),
+    ))
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

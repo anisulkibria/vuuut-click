@@ -6471,7 +6471,12 @@
         "type": "object",
         "properties": {
           "label": {
-            "type": "string"
+            "type": "string",
+            "description": "The words to show; for countries the full English name"
+          },
+          "code": {
+            "type": "string",
+            "description": "Two-letter country code, ZZ when unknown. Only on countries"
           },
           "count": {
             "type": "integer",

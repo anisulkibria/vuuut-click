@@ -18,7 +18,11 @@ pub struct Overview {
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Breakdown {
+    /// The words to show: for countries the full name.
     pub label: String,
+    /// The two-letter code of a country; empty for everything else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
     pub count: u64,
 }
 #[derive(Clone, Copy)]

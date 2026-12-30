@@ -11,6 +11,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     Form,
 };
+use click_core::countries::country_label;
 use serde::Deserialize;
 use uuid::Uuid;
 #[derive(Deserialize, Default)]
@@ -181,7 +182,7 @@ pub async fn page(
                         esc(name)
                     ));
                 }
-                content.push_str(&format!(r#"<section class="panel"><div class="panel-heading"><h2>Session {}</h2><span class="badge">{} · {} events</span></div><ol class="journey-list">{steps}</ol><p class="muted">Showing the first {} events of this pseudonymous session.</p></section>"#,esc(&journey.session_id.chars().take(10).collect::<String>()),esc(&journey.country),journey.events,journey.steps.len()));
+                content.push_str(&format!(r#"<section class="panel"><div class="panel-heading"><h2>Session {}</h2><span class="badge">{} · {} events</span></div><ol class="journey-list">{steps}</ol><p class="muted">Showing the first {} events of this pseudonymous session.</p></section>"#,esc(&journey.session_id.chars().take(10).collect::<String>()),esc(country_label(&journey.country)),journey.events,journey.steps.len()));
             }
             content.push_str("<p class=muted>The 25 most recently active sessions are shown. Random identifiers do not identify individual people.</p>");
         }
@@ -219,9 +220,14 @@ pub async fn page(
             content.push_str(&format!(r#"<form class="settings-switch" method="get" action="/insights"><input type="hidden" name="view" value="revenue"><input type="hidden" name="site" value="{id}"><input type="hidden" name="days" value="{days}"><label>Attribution model<select name="model">{models}</select></label><label>Group revenue by<select name="dimension">{dimensions}</select></label><button class="btn outlined small">Apply attribution</button></form>"#));
             let mut body = String::new();
             for row in rows {
+                let label = if dimension == "country" {
+                    country_label(&row.label)
+                } else {
+                    &row.label
+                };
                 body.push_str(&format!(
                     "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
-                    esc(&row.label),
+                    esc(label),
                     esc(&row.currency),
                     esc(&analytics::money(&row.total_minor, &row.currency)?),
                     row.payments
